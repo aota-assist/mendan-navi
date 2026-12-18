@@ -2,7 +2,7 @@
 <html lang="ja"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
 
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>比較・意向確認ナビ v40.60｜被保険者入力かんたん版</title>
+<title>比較・意向確認ナビ v40.61｜被保険者入力かんたん版</title>
 <style>
 :root {
   --bg: #f5f2ed;
@@ -1356,11 +1356,11 @@ body.app-locked .app-body {
     </div>
 
     <div class="wizard-nav">
-      <button class="btn btn-ghost" onclick="prevQuestion()">← 戻る</button>
+      <button class="btn btn-ghost" id="prev61" onclick="prevQuestion()">← 戻る</button>
       <div class="spacer"></div>
       <button class="btn btn-ghost btn-sm" onclick="returnToRecommendationsFromWizard()">提案へ戻る</button>
       <button class="btn btn-ghost btn-sm" onclick="saveWizardDraft()">💾 途中保存</button>
-      <button class="btn btn-primary" onclick="nextQuestion()">次へ →</button>
+      <button class="btn btn-primary" id="next61" onclick="nextQuestion()">次へ →</button>
     </div>
   </section>
 
@@ -1404,9 +1404,10 @@ body.app-locked .app-body {
     <div id="v1AgeWarning" class="hidden note-box" style="margin-bottom:12px;background:#fff3cd;border:1.5px solid #ffc107;border-radius:8px;padding:12px 16px;font-size:13px">
       ⚠️ <b>年齢制限のご注意</b>：「将来のお守り V1（就労不能・介護保障型）」は<b>契約年齢60歳まで</b>のため、このお客様には提案できません。「V2（死亡保障型）」または他の商品をご検討ください。
     </div>
+    <div id="existingPanel61" style="margin-bottom:12px"></div>
     <div id="recommendations"></div>
     <div class="btns">
-      <button class="btn btn-primary" onclick="saveInterview()">💾 保存</button>
+      <button class="btn btn-primary" onclick="saveInterview()">💾 途中保存</button>
       <button class="btn btn-ghost btn-sm" onclick="openWizardPage()">← 質問フローに戻る</button>
       <button class="btn btn-accent btn-sm" onclick="addMoreNeeds()" style="font-size:13px">＋ 保障を追加・変更する</button>
       <button class="btn btn-ghost" onclick="showPage('recordPage')">次へ：録音・整文 →</button>
@@ -1899,7 +1900,7 @@ body.app-locked .app-body {
 <script>
 // ──────────────── 設定（保険会社名はここで変更） ────────────────
 // ── アプリバージョン管理（バージョンが変わると旧データを全クリア） ──
-const APP_VERSION = "40.60";
+const APP_VERSION = "40.61";
 const STORED_VERSION_KEY = "ins_nav_app_version";
 
 
@@ -2346,6 +2347,7 @@ function guardRevision59(){
 }
 function review59(){
  const errors=[],notes=[],insured=app.customer?.insureds||[];
+ errors.push(...reviewIssues61(true));
  for(const key of recKeys()){
  const r=app.recommendations[key];if(!r||r._carried)continue;
  const n=needOfKey(key),label=(needLabels[n]||n)+" "+(insuredNameOfRec(r)||"");
@@ -2414,7 +2416,7 @@ function clearSessionDomFields() {
   ["intentMemo", "intentPolished", "importantMemo", "importantPolished", "participants"].forEach(id => { if (el(id)) el(id).value = ""; });
   restoreIntentProposal({});
   if (typeof resetIntentProgressForm === "function") resetIntentProgressForm();
-  ["recommendations", "downloadArea"].forEach(id => { if (el(id)) el(id).innerHTML = ""; });
+  ["existingPanel61","questionBody","review59","recommendations", "downloadArea"].forEach(id => { if (el(id)) el(id).innerHTML = ""; });
   const pa = el("printArea");
   if (pa) pa.innerHTML = '<h2>意向確認書</h2><p>まだ生成されていません。「意向確認書を生成」ボタンを押してください。</p>';
   const rp = el("recordingPlayer");
@@ -2529,13 +2531,104 @@ const needLabels = _withInsuredKeys({
   hojin_welfare:"従業員福利厚生", hojin_succession:"相続・事業承継"
 });
 
+const modes61=["新規の保障を検討","既契約の見直し","既契約の見直し＋新しい保障の検討"];
+function reviewing61(){return modes61.slice(1).includes(app.answers?.purpose61)}
+function only61(){return app.answers?.purpose61===modes61[1]}
+function rows61(){return reviewing61()&&Array.isArray(app.answers.reviews61)?app.answers.reviews61:[]}
+function blank61(){return {product:"",person:"",action:"",reason:"",before:"",after:"",oldFee:"",newFee:"",result:"",note:""}}
+function prefix61(){return reviewing61()?[questionTemplates.start,questionTemplates.review61]:[questionTemplates.start]}
+function choose61(mode){
+ if(!modes61.includes(mode))return false;
+ const a=app.answers;
+ if(mode===a.purpose61)return true;
+ if(mode===modes61[0]&&rows61().some(r=>Object.values(r).some(Boolean))&&!confirm("新規のみへ変更しますか？今回入力した見直し欄は消えます。"))return false;
+ if(mode===modes61[1]&&(app.needs?.length||Object.keys(app.recommendations||{}).length)){
+ if(!confirm("見直しだけに切り替えると今回の新規提案欄が外れます。入力内容を残す場合は「見直し＋新しい保障の検討」を選んでください。"))return false;
+ app.needs=[];app.recommendations={};
+ }
+ a.purpose61=mode;
+ if(!reviewing61())delete a.reviews61;
+ else if(!rows61().length)a.reviews61=[blank61()];
+ app._addMoreMode=false;
+ return true;
+}
+function reviewIssues61(final){
+ if(!reviewing61())return [];
+ if(!rows61().length)return ["見直す契約を入力してください。"];
+ const issues=[];
+ rows61().forEach((r,i)=>{
+ const label="既契約 "+(i+1)+"件目　";
+ if(!r.product.trim())issues.push(label+"商品名または保障内容を入力してください。");
+ if(!r.action)issues.push(label+"見直しの希望を選択してください。");
+ if(final&&r.recheck)issues.push(label+"内容が変わりました。今回の結果を再確認してください。");
+ if(final&&!r.result)issues.push(label+"今回の結果を選択してください。確認中なら「検討中」を選べます。");
+ for(const k of ["oldFee","newFee"])if(r[k]&&!/^\d{1,10}$/.test(r[k].normalize("NFKC").replace(/[ ,]/g,"")))issues.push(label+"月額保険料は数字で入力してください。");
+ });
+ return issues;
+}
+function difference61(r){
+ if(!r.oldFee||!r.newFee||![r.oldFee,r.newFee].every(v=>/^\d{1,10}$/.test(v.normalize("NFKC").replace(/[ ,]/g,""))))return "";
+ const fee=v=>Number(v.normalize("NFKC").replace(/[ ,]/g,""));
+ const d=fee(r.newFee)-fee(r.oldFee);
+ if(!Number.isSafeInteger(d))return "";
+ return d===0?"月額は同じ":"月 "+Math.abs(d).toLocaleString("ja-JP")+"円、年換算 "+(Math.abs(d)*12).toLocaleString("ja-JP")+"円の"+(d>0?"増加":"軽減")+"（試算）";
+}
+function reviewText61(stage="full"){
+ return rows61().map((r,i)=>{
+ const title=[r.product,r.person].filter(Boolean).join("／")||"契約"+(i+1);
+ if(stage==="start")return title+"："+(r.action||"希望未確認");
+ if(stage==="end")return title+"："+(r.recheck?"結果を再確認":r.result||"結果未確認")+(r.note?"（"+r.note+"）":"");
+ const line=(k,v)=>v?k+"："+v:"";
+ return ["既契約 "+(i+1)+"　"+title,line("当初の希望",r.action),line("理由",r.reason),line("現在の保障",r.before),line("検討案",r.after),line("現在の月額",r.oldFee&&r.oldFee+"円"),line("検討案の月額",r.newFee&&r.newFee+"円"),difference61(r),line("今回の結果",r.recheck?"再確認が必要":r.result||"未確認"),line("お客様の選択理由・次回対応",r.note)].filter(Boolean).join("　");
+ }).join("\n");
+}
+function change61(i,key,value){
+ const row=rows61()[i];if(!row)return;
+ if(row[key]!==value&&row.result&&!["note","result"].includes(key))row.recheck=true;
+ if(key==="result")row.recheck=false;
+ row[key]=value;
+ if(el("difference61_"+i))el("difference61_"+i).textContent=difference61(row);
+ if(key==="result"&&el("recheck61_"+i))el("recheck61_"+i).hidden=true;
+ if(key==="action"&&el("deltaFields61_"+i))el("deltaFields61_"+i).open=true;
+ if(typeof checkIntentReview==="function")checkIntentReview();
+}
+function modify61(i){
+ if(i<0)rows61().push(blank61());
+ else if(rows61().length>1&&confirm("この見直し欄を削除しますか？"))rows61().splice(i,1);
+ renderQuestion();autoSave();
+}
+function reviewForms61(){
+ const previous=(app._carriedContracts||[]).map(c=>c.product).filter(Boolean);
+ const known=[...new Set(previous)];
+ return '<div class="note-box info">契約ごとに希望を選びます。金額が不明なら空欄のまま進めます。結果は提案画面でも記録できます。</div>'+rows61().map((r,i)=>{
+ const field=(key,title,choices,ph="")=>{
+ const attr=' aria-label="'+title+'" onchange="change61('+i+',&quot;'+key+'&quot;,this.value)"';
+ return '<label class="field" style="display:block;min-width:0;margin:8px 0">'+title+(choices?'<select'+attr+'><option value="">選んでください</option>'+choices.map(v=>'<option '+(r[key]===v?'selected':'')+'>'+esc(v)+'</option>').join("")+'</select>':'<input maxlength="180" '+(key.endsWith("Fee")?'inputmode="numeric" ':'')+(key==="product"?'list="past61" ':'')+'placeholder="'+esc(ph)+'" value="'+esc(r[key])+'"'+attr.replace("onchange","oninput")+'>')+'</label>';
+ };
+ return '<div class="card" style="padding:14px;border:1px solid #bfdad4;margin:8px 0"><b>既契約 '+(i+1)+'件目</b> '+(rows61().length>1?'<button class="btn btn-ghost btn-sm" onclick="modify61('+i+')">この欄を削除</button>':'')+
+ field("product","保険会社・商品名または保障内容（必須）",null,"例　ひまわり生命　医療保険")+
+ field("person","被保険者・対象者",null,"例　ご本人、配偶者、役員")+
+ field("action","今回はどのようなご希望ですか？（必須）",["減額","増額","特約の追加","特約の変更・解約","保障内容の変更","保険料の負担軽減","払済への変更を検討","解約を検討","他の商品との比較・乗換検討","現状維持・内容確認","まだ決めていない"]) +
+ field("reason","見直したい理由",null,"例　退職後の保険料を抑えたい")+
+ '<details id="deltaFields61_'+i+'" '+(r.action?'open':'')+'><summary style="cursor:pointer;color:#086353">現在の保障と検討案を比較する</summary><div class="grid2">'+field("before","現在の保障",null,"例　死亡保障 1,000万円")+field("after","検討案の保障",null,"例　死亡保障 500万円")+field("oldFee","現在の月額保険料（円）",null,"例　15000")+field("newFee","検討案の月額保険料（円）",null,"例　9000")+'</div><strong id="difference61_'+i+'" style="color:#086353">'+esc(difference61(r))+'</strong></details></div>';
+ }).join("")+'<datalist id="past61">'+known.map(v=>'<option value="'+esc(v)+'"></option>').join("")+'</datalist><button class="btn btn-ghost" onclick="modify61(-1)">＋ 別の契約を見直す</button>';
+}
+function editReview61(){
+ app._addMoreMode=false;app.queue=buildWizardQueueForCurrentState();app.index=reviewing61()?1:0;openWizardPage(app.index);
+}
+function panel61(){
+ const box=el("existingPanel61");if(!box)return;
+ box.innerHTML=!reviewing61()?'<button class="btn btn-ghost btn-sm" onclick="editReview61()">相談目的を変更・既契約を見直す</button>':'<div class="card"><b>既契約の見直し</b>　<button class="btn btn-ghost btn-sm" onclick="editReview61()">内容を修正</button><p>既契約の結果は新規成約に集計しません。変更希望と手続き完了は区別して記録します。</p>'+rows61().map((r,i)=>'<div style="border-top:1px solid #ceddd8;padding:12px 0;overflow-wrap:anywhere"><b>'+esc((i+1)+"　"+r.product+"　"+r.person)+'</b><p>'+esc(["希望："+r.action,r.reason,r.before&&"現在 "+r.before,r.after&&"検討案 "+r.after,r.oldFee&&"現在月額 "+r.oldFee+"円",r.newFee&&"検討月額 "+r.newFee+"円",difference61(r)].filter(Boolean).join(" ／ "))+'</p><div class="note-box info" id="recheck61_'+i+'" '+(r.recheck?'':'hidden')+'>内容が変わりました。結果を選び直すか、以前の結果を確認してください。 <button type="button" class="btn btn-ghost btn-sm" onclick="change61('+i+',&quot;result&quot;,rows61()['+i+'].result);panel61();autoSave()">この結果で確認</button></div><label class="field">今回の結果<select onchange="change61('+i+',&quot;result&quot;,this.value);autoSave()"><option value="">選んでください</option>'+["現状維持","減額を希望","増額を希望","特約変更を希望","その他の変更を希望","解約を希望","検討中","次回再提案","内容確認のみ"].map(x=>'<option '+(r.result===x?'selected':'')+'>'+x+'</option>').join("")+'</select></label><label class="field">お客様の選択理由・次回対応<textarea maxlength="500" oninput="change61('+i+',&quot;note&quot;,this.value)" onchange="autoSave()">'+esc(r.note)+'</textarea></label></div>').join("")+'</div>';
+}
+
 const questionTemplates = {
   start: {
     id:"contractType",
-    title:"まず、契約形態を教えてください。",
-    type:"single",
-    options:["個人","法人"]
+    title:"今日はどのようなご相談ですか？", type:"purpose61", options:modes61
+
+
   },
+  review61:{id:"review61",type:"review61",title:"今の保険をどのように見直したいですか？"},
   mainConcerns: {
     id:"mainConcerns",
     title:"今、気になっていることをすべて選んでください。（複数選択可）",
@@ -2837,7 +2930,7 @@ function showPage(id) {
   }
   if (id === "signPage") { review59(); updateElderly(); syncElderlyCompanionCardVisibility(); updateCheckLabels(); updateCheckProgress(); }
   // 提案ページ表示時は常に最新のapp.recommendationsで再描画
-  if (id === "recommendPage" && app.needs && app.needs.length > 0) {
+  if (id === "recommendPage" && app.needs) {
     syncElderlyCompanionCardVisibility();
     renderRecommendations();
   }
@@ -4434,6 +4527,7 @@ function continueInterview() {
 
   // 前回データを復元。ただし今回面談用の提案データは必ず作り直す。
   app.answers = s.answers || {};
+  app.answers={...app.answers};delete app.answers.purpose61;delete app.answers.reviews61;
   app.needs = [];
   app.recommendations = {};
 
@@ -4580,11 +4674,11 @@ function continueInterview() {
   app._basis59="";app._revisionOf59="";
   app._savedSigns = { customer: "", agent: "" };
   app._savedChecks = {};
-  normalizeWizardQueueForCurrentState(
-    (app.answers?.contractType === "法人" || getCustomerKind(app.customer) === "corporate")
-      ? 1
-      : ((app.needs || []).length ? 2 : 0)
-  );
+  normalizeWizardQueueForCurrentState(0);
+
+
+
+
   renderRecommendations();
   showPage("recommendPage");
   if (prevWasElderlyFirst) {
@@ -4784,11 +4878,12 @@ function wizardQuestionById(id) {
 function buildWizardQueueForCurrentState() {
   if (!app.answers || typeof app.answers !== "object") app.answers = {};
   const isCorporate = app.answers.contractType === "法人" || getCustomerKind(app.customer) === "corporate";
+  if(only61()&&!app._addMoreMode)return prefix61();
 
   if (isCorporate) {
     app.answers.contractType = "法人";
     return [
-      questionTemplates.start,
+      ...prefix61(),
       questionTemplates.hojinScale,
       questionTemplates.hojinConcerns,
       questionTemplates.hojinLoan,
@@ -4799,7 +4894,7 @@ function buildWizardQueueForCurrentState() {
 
   app.answers.contractType = "個人";
   if (!Array.isArray(app.needs)) app.needs = [];
-  const q = [questionTemplates.start, questionTemplates.mainConcerns, questionTemplates.needConfirm].filter(Boolean);
+  const q = [...prefix61(), questionTemplates.mainConcerns, questionTemplates.needConfirm].filter(Boolean);
   app.needs.forEach(need => {
     (questionsByNeed[need] || []).forEach(qid => {
       const found = wizardQuestionById(qid);
@@ -4872,6 +4967,7 @@ function openWizardPage(preferredIndex) {
 function saveCurrentAnswerLoose() {
   const q = app.queue[app.index];
   if (!q) return;
+  if(q.type==="purpose61"){const mode=document.querySelector('input[name="purpose61"]:checked')?.value;if(mode&&!choose61(mode)){renderQuestion();return false;}}
   if (q.type === "multi") {
     const vals = [...document.querySelectorAll(`input[name="${q.id}"]:checked`)].map(x => x.value);
     app.answers[q.id] = vals;
@@ -4885,17 +4981,18 @@ function saveCurrentAnswerLoose() {
 }
 
 function saveWizardDraft() {
-  saveCurrentAnswerLoose();
-  saveInterview();
+  if(saveCurrentAnswerLoose()===false)return;
+  if(saveInterview()===false)return;
   setStatus("質問の選択を途中保存しました。次回は同じ顧客を選び、「質問フロー」から再開できます。");
 }
 
 function returnToRecommendationsFromWizard() {
-  saveCurrentAnswerLoose();
+  if(saveCurrentAnswerLoose()===false)return;
+  if(reviewing61()&&reviewIssues61(false).length){app.queue=buildWizardQueueForCurrentState();app.index=1;renderQuestion();return;}
   if (app.customer) sanitizeModeData(getCustomerKind(app.customer));
   app._addMoreMode = false;
   if (app.needs && app.needs.length) buildRecommendations();
-  saveInterview();
+  if(saveInterview()===false)return;
   showPage("recommendPage");
   setStatus("提案画面に戻りました。質問フローの途中内容も保存しています。");
 }
@@ -4904,7 +5001,14 @@ function renderQuestion() {
   const q = app.queue[app.index];
   if (!q) { buildRecommendations(); showPage("recommendPage"); return; }
   el("questionTitle").textContent = q.title;
+  el("prev61").disabled=app.index===0;el("next61").textContent=q.id==="review61"&&only61()?"結果を記録する →":"次へ →";
   let html = "";
+  if(q.type==="purpose61"){
+ const current=app.answers.purpose61||"";
+ html='<div class="note-box info">'+(getCustomerKind(app.customer)==="corporate"?"法人":"個人")+'のご相談　契約区分は顧客登録から反映しています。</div>'+modes61.map((v,i)=>'<label class="choice-item'+(current===v?' selected':'')+'"><input type="radio" name="purpose61" value="'+v+'" '+(current===v?'checked':'')+'><span><b>'+v+'</b><br><small>'+["保障のご希望から確認します","減額・増額・特約変更・現状維持など。新規提案は省略します","今の契約を確認してから、新しい保障も比較します"][i]+'</small></span></label>').join("");
+ }
+ if(q.type==="review61")html=reviewForms61();
+  if(q.id==="review61"&&!rows61().length){app.index=0;renderQuestion();return;}
   if (q.type === "multi") {
     html = q.options.map(([value, label]) =>
       `<label class="choice-item${isCheckedAnswer(q.id, value) ? " selected" : ""}">
@@ -4944,7 +5048,7 @@ function renderQuestion() {
   // choice-item visual toggle
   el("questionBody").querySelectorAll(".choice-item").forEach(item => {
     item.addEventListener("change", () => {
-      if (q.type === "single") {
+      if (q.type === "single"||q.type==="purpose61") {
         el("questionBody").querySelectorAll(".choice-item").forEach(i => i.classList.remove("selected"));
       }
       item.classList.toggle("selected", item.querySelector("input").checked);
@@ -4964,8 +5068,12 @@ const HOJIN_OPTIONAL_IDS = new Set(["hojinScale","hojinConcerns","hojinLoan","ho
 function saveCurrentAnswer() {
   const q = app.queue[app.index];
   if (!q) return true;
+  if(q.id==="review61"){const errors=reviewIssues61(false);if(errors.length){alert(errors.join("\n"));return false;}return true;}
   if (q.id === "contractType" && app.customer) {
     app.answers.contractType = getCustomerKind(app.customer) === "corporate" ? "法人" : "個人";
+    const mode=document.querySelector('input[name="purpose61"]:checked')?.value;
+    if(!mode){setStatus("今回の相談目的を選んでください。","warn");return false;}
+    if(!choose61(mode)){renderQuestion();return false;}
     return true;
   }
   if (q.type === "multi") {
@@ -5012,7 +5120,7 @@ function derivedNeedsFromConcerns() {
 }
 
 function rebuildQueueAfterNeeds() {
-  const newQueue = [questionTemplates.start, questionTemplates.mainConcerns, questionTemplates.needConfirm];
+  const newQueue = [...prefix61(), questionTemplates.mainConcerns, questionTemplates.needConfirm];
   app.needs.forEach(need => {
     (questionsByNeed[need] || []).forEach(qid => {
       if (questionById[qid]) newQueue.push(questionById[qid]);
@@ -5060,30 +5168,35 @@ function nextQuestion() {
   if (!q) { buildRecommendations(); saveInterview(); showPage("recommendPage"); return; }
 
   // ── Q0：契約形態の分岐 ──
-  if (q.id === "contractType") {
-    const ct = app.answers.contractType;
-    if (ct === "法人") {
-      // 法人フロー：法人ヒアリング8問へ
-      app.queue = [
-        questionTemplates.start,
-        questionTemplates.hojinScale,
-        questionTemplates.hojinConcerns,
-        questionTemplates.hojinLoan,
-        questionTemplates.hojinRetire,
-        questionTemplates.hojinSuccessor, questionTemplates.hojinPeople, questionTemplates.hojinRisks, questionTemplates.hojinFocus
-      ];
-      app.index = 1; renderQuestion(); return;
-    } else {
-      // 個人フロー：従来の mainConcerns → needConfirm → 各質問
-      app.queue = [questionTemplates.start, questionTemplates.mainConcerns, questionTemplates.needConfirm];
-      app.index = 1; renderQuestion(); return;
-    }
+  if(q.id==="contractType"){
+    app.queue=buildWizardQueueForCurrentState();app.index=1;saveInterview();renderQuestion();return;
   }
+  if(q.id==="review61"&&only61()){
+    buildRecommendations();saveInterview();showPage("recommendPage");return;
+  }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
   // ── 個人フロー：mainConcerns ──
   if (q.id === "mainConcerns") {
-    app.queue = [questionTemplates.start, questionTemplates.mainConcerns, questionTemplates.needConfirm];
-    app.index = 2; renderQuestion(); return;
+    app.queue = [...prefix61(), questionTemplates.mainConcerns, questionTemplates.needConfirm];
+    app.index = app.queue.length-1; renderQuestion(); return;
   }
 
   // ── 個人フロー：needConfirm ──
@@ -5095,7 +5208,7 @@ function nextQuestion() {
       showPage("recommendPage");
       return;
     }
-    rebuildQueueAfterNeeds(); app.index = 3; renderQuestion(); return;
+    rebuildQueueAfterNeeds(); app.index = app.queue.findIndex(q=>q.id==="needConfirm")+1; renderQuestion(); return;
   }
 
   // ── 法人フロー：最後のヒアリング質問を抜けたら提案へ ──
@@ -5120,7 +5233,8 @@ function nextQuestion() {
 
 function prevQuestion() {
   // 戻る時はバリデーションなし（答えを変えるために戻るのでエラーを出さない）
-  saveCurrentAnswerLoose();
+  if(app.index===0||saveCurrentAnswerLoose()===false)return;
+  if(app.index===0)return;
   if (app.index > 0) { app.index--; renderQuestion(); }
 }
 
@@ -5778,6 +5892,7 @@ function buildRecommendations() {
 }
 
 function renderRecommendations() {
+  panel61();
   const needs = app.needs;
   // 高齢×初回面談バナー
   const age = Number(app.customer?.age || 0);
@@ -5815,6 +5930,8 @@ function renderRecommendations() {
   }
 
   if (!needs.length) {
+
+    if(only61()){el("recommendations").innerHTML="";return;}
     el("recommendations").innerHTML = '<div class="note-box info">選択された保障はありません。質問フローから保障を選択してください。</div>';
     return;
   }
@@ -6307,6 +6424,7 @@ function buildCleanDistributionHtml() {
   clearText("statusBar", "準備完了。顧客を登録して面談を開始してください。");
   clearHtml("customerList", '<div class="cust-empty">顧客が登録されていません。下のフォームから追加してください。</div>');
   clearHtml("dashboardPanel", "");
+  ["existingPanel61","questionBody","review59","birthHint60","kanaAutoHint"].forEach(id=>clearHtml(id));
   clearHtml("recommendations", "");
   clearHtml("historyModalBody", "");
   clearHtml("productList", "");
@@ -7308,6 +7426,7 @@ function saveNextMeeting() {
 function addMoreNeeds() {
   if (!app.customer) { setStatus("顧客を選択してから保障を追加・変更してください。", "warn"); return; }
   app._addMoreMode = true;
+  if(only61())app.answers.purpose61=modes61[2];
   if (isCorporateFlowV4010()) {
     app.answers.contractType = "法人";
     app.queue = [questionTemplates.start, questionTemplates.needConfirm];
@@ -7525,6 +7644,7 @@ function generateDocument(overrideSigns, overrideChecks) {
       ? mainConcerns.map(k => concernLabelMap[k] || k).join("、")
       : ((app.needs && app.needs.length) ? app.needs.map(n => needLabels[n] || n).join("、") + "に関するご相談" : "");
   }
+  if(only61())concernLabels=reviewText61("start");else if(reviewing61())concernLabels=[reviewText61("start"),concernLabels].filter(Boolean).join(" ／ ");
   if (!concernLabels) concernLabels = "ライフプラン全般および保障の最適化に関するご相談";
 
   // 成約ステータス定義
@@ -7585,7 +7705,7 @@ function generateDocument(overrideSigns, overrideChecks) {
           <td style="width:66%;font-size:12px;line-height:1.55">${productCell}${compareCell}${nextDateCell}${premiumCell}</td>
         </tr>`;
       }).join("")
-    : `<tr><td colspan="3" style="color:#6b7280;text-align:center">今回成約・申込意向の保障はありません</td></tr>`;
+    : `<tr><td colspan="3" style="color:#6b7280;text-align:center">今回の新規成約・申込意向はありません</td></tr>`;
   if(!contractedNeeds_doc.length&&printableExtras59().length)rows="";
   rows += buildDeathExtraRowsHtml(contractedNeeds_doc);
 
@@ -7623,7 +7743,7 @@ function generateDocument(overrideSigns, overrideChecks) {
         const decisionSummary = buildCustomerDecisionSummaryV1(need, r);
         return `<p><b>${esc(needLabels[need])}：</b>${esc(decisionSummary)}<br>　${productDisplay}　結果：<b style="color:#065f46">${esc(status)}</b>${compareDisplay}${memoDisplay}${suitDisplay}</p>`;
       }).join("")
-    : "<p>今回成約・申込意向の保障はありません。</p>";
+    : "<p>今回の新規成約・申込意向はありません。</p>";
   if(!contractedNeeds_doc.length&&printableExtras59().length)detail="";
   detail += buildDeathExtraDetailHtml(contractedNeeds_doc);
 
@@ -7744,15 +7864,16 @@ function generateDocument(overrideSigns, overrideChecks) {
     ${carriedSection}
     <div class="print-section print-section-avoid">
       <h3>1. 当初意向</h3>
-      <p>${esc(concernLabels||"（未記入）")}について関心・不安をお持ちでした。</p>
+      <p>${esc(concernLabels||"（未記入）")}</p>
     </div>
+    ${reviewing61()?'<section class="print-section print-section-flow"><h3>既契約の見直し（新規成約とは別に記録）</h3>'+reviewText61().split("\n").map(t=>'<p style="overflow-wrap:anywhere;break-inside:avoid">'+esc(t)+'</p>').join("")+'</section>':""}
     <div class="print-section print-section-flow">
       <h3>2. 保障分野ごとの確認</h3>
       ${detail||"<p>選択された保障分野はありません。</p>"}
     </div>
     <div class="print-section print-section-flow">
-      <h3>3. 意向確認対象（今回成約・申込意向）</h3>
-      <p style="font-size:11px;color:#6b7280;margin-bottom:4px">本章は今回の面談で成約またはお申込意向が確認された保障のみ記録します。</p>
+      <h3>3. 意向確認対象（新規成約・申込意向）</h3>
+      <p style="font-size:11px;color:#6b7280;margin-bottom:4px">既契約の変更希望はこの表の新規成約に含めません。</p>
       <table>
         <thead><tr><th style="width:18%">保障分野</th><th style="width:16%">結果</th><th style="width:66%">選択商品・比較内容</th></tr></thead>
         <tbody>${rows}</tbody>
@@ -8340,9 +8461,10 @@ function corporateHearingLines() {
 function localPolishV31(memo, contractSummary) {
   const parts = [];
   const enteredMemo = String(memo || "").trim();
+  if(reviewing61())parts.push(reviewText61());
   const answers = app.answers || {};
   const keys = ["cancerPriority", "cancerEpithelial", "medicalPriority", "deathPurpose", "deathFuneralNeed", "deathPeriod", "incomeAmount", "incomePeriod", "assetPurpose", "investmentExperience", "riskTolerance", "retirementConcern", "carePriority"];
-  const recordedAnswers = isCorporateFlowV4010() ? corporateHearingLines() : keys.map(key => answers[key] ? mapAnswerLabelV32(key, answers[key]) : "").filter(Boolean);
+  const recordedAnswers = only61()?[]:isCorporateFlowV4010() ? corporateHearingLines() : keys.map(key => answers[key] ? mapAnswerLabelV32(key, answers[key]) : "").filter(Boolean);
   if (recordedAnswers.length) parts.push(`質問で記録したご希望・確認事項：${uniqueV31(recordedAnswers).join("、")}`);
   recKeys().forEach(need => {
     const r = app.recommendations?.[need];
@@ -10603,13 +10725,14 @@ window.addEventListener("resize", () => {
 
   function currentNeedsText() {
     if (typeof app === "undefined" || !Array.isArray(app.needs)) return "";
-    return app.needs
-      .map(need => (typeof needLabels !== "undefined" && needLabels[need]) || need)
+    return [reviewText61("start"),...app.needs
+      .map(need => (typeof needLabels !== "undefined" && needLabels[need]) || need)]
       .filter(Boolean)
       .join("、");
   }
 
-  function currentFinalNeedsText() {
+  function currentFinalNeedsText(){return [reviewText61("end"),newNeeds61()].filter(Boolean).join(" ／ ")}
+  function newNeeds61() {
     if (typeof app === "undefined" || !Array.isArray(app.needs)) return "";
     const excludedStatuses = new Set(["今回は見送り", "未提案"]);
     const activeNeeds = recKeys().filter(need => {
@@ -10626,7 +10749,7 @@ window.addEventListener("resize", () => {
       const recommendation = app.recommendations && app.recommendations[need];
       return recommendation && recommendation.status && recommendation.status !== "未提案";
     });
-    return hasRecordedResult ? "加入意向なし（今回は見送り）" : currentNeedsText();
+    return hasRecordedResult ? "加入意向なし（今回は見送り）" : app.needs.map(n=>needLabels[n]||n).join("、");
   }
 
   function currentMeetingDate() {
