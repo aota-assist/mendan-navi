@@ -2,7 +2,7 @@
 <html lang="ja"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
 
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>比較・意向確認ナビ v40.59｜被保険者入力かんたん版</title>
+<title>比較・意向確認ナビ v40.60｜被保険者入力かんたん版</title>
 <style>
 :root {
   --bg: #f5f2ed;
@@ -1242,10 +1242,15 @@ body.app-locked .app-body {
           </select>
         </div>
         <div id="individualCustomerFields">
-        <div class="field"><label>お名前 <span style="color:#e07b4a">*</span></label><input id="customerName" placeholder="例：山田 花子" oninput="autoKana(this.value)" autocomplete="name" autocapitalize="off" enterkeyhint="next"></div>
+        <div class="field"><label>お名前 <span style="color:#e07b4a">*</span></label><input id="customerName" placeholder="例：山田 花子"  autocomplete="name" autocapitalize="off" enterkeyhint="next"></div>
         <div class="field"><label>ふりがな</label><input id="customerKana" placeholder="例：やまだ はなこ" autocomplete="phonetic-name" autocapitalize="off" inputmode="kana" enterkeyhint="next"><div id="kanaAutoHint" style="font-size:11px;color:var(--text-light);margin-top:4px"></div></div>
         <div class="field">
-  <label>生年月日 <span style="font-size:11px;color:var(--text-light);font-weight:400">（例: 1968-10-23）</span></label>
+<label>生年月日　<small>和暦・西暦のどちらでも入力できます</small></label>
+<div style="display:grid;grid-template-columns:1.5fr 1fr auto 1fr auto 1fr auto;align-items:center;gap:4px;background:#edf6f3;padding:8px;border-radius:9px">
+<select id="era60" aria-label="元号" onchange="fromEra60()" style="min-width:0;padding:8px 2px;font-size:16px"><option>大正</option><option selected>昭和</option><option>平成</option><option>令和</option><option>明治</option></select>
+<input id="ey60" aria-label="和暦の年" type="text" inputmode="numeric" maxlength="2" placeholder="43" style="min-width:0;text-align:center;padding:9px 1px;font-size:16px" oninput="fromEra60()">年<input id="em60" aria-label="和暦の月" type="text" inputmode="numeric" maxlength="2" placeholder="10" style="min-width:0;text-align:center;padding:9px 1px;font-size:16px" oninput="fromEra60()">月<input id="ed60" aria-label="和暦の日" type="text" inputmode="numeric" maxlength="2" placeholder="23" style="min-width:0;text-align:center;padding:9px 1px;font-size:16px" oninput="fromEra60()">日</div>
+<div id="birthHint60" style="font-size:13px;margin:5px 0;font-weight:600" aria-live="polite"></div>
+<small>西暦で入力・カレンダーで選択</small>
   <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
     <input id="birth" type="text" placeholder="1968-10-23" style="flex:1;min-width:140px" oninput="onBirthTyping(this.value)" onchange="onBirthInput(this.value, true)" onblur="onBirthInput(this.value, true)" maxlength="10">
     <input id="birthPicker" type="date" style="padding:9px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:14px;font-family:inherit;min-height:44px;min-width:44px" onchange="el('birth').value=this.value;onBirthInput(this.value)" title="カレンダーで選択">
@@ -1894,7 +1899,7 @@ body.app-locked .app-body {
 <script>
 // ──────────────── 設定（保険会社名はここで変更） ────────────────
 // ── アプリバージョン管理（バージョンが変わると旧データを全クリア） ──
-const APP_VERSION = "40.59";
+const APP_VERSION = "40.60";
 const STORED_VERSION_KEY = "ins_nav_app_version";
 
 
@@ -3079,29 +3084,77 @@ function normalizeBirthInput(v) {
   return iso;
 }
 
-function onBirthTyping(v) {
-  const raw = String(v || "").trim();
-  const iso = normalizeBirthInput(raw);
-  // 入力途中はテキストを書き換えない。完成形のときだけ年齢とカレンダーを同期する。
-  if (/^\d{4}-\d{2}-\d{2}$/.test(raw) && iso) {
-    const picker = el("birthPicker");
-    if (picker) picker.value = iso;
-    calcAgeFrom(iso);
-    updateElderly();
-  }
+const eras60=[
+ ["令和",2018,"2019-05-01","9999-12-31"],["平成",1988,"1989-01-08","2019-04-30"],["昭和",1925,"1926-12-25","1989-01-07"],["大正",1911,"1912-07-30","1926-12-24"],["明治",1867,"1873-01-01","1912-07-29"]];
+function date60(iso){return !!iso&&calculateAgeFromBirth(iso)!==null}
+function report60(iso,msg=""){
+ const h=el("birthHint60");
+ h.textContent=msg||(iso?formatJapaneseEraDate(iso)+"（西暦 "+Number(iso.slice(0,4))+"年）":"");
+ h.style.color=msg?"#ac370d":"var(--green-dark)";
+ el("birthPicker").value=iso;
+ if(iso)calcAgeFrom(iso);else{el("age").value="";el("generation").value=""}
+ updateElderly();
+}
+function syncEra60(iso){
+ const row=iso&&eras60.find(x=>iso>=x[2]&&iso<=x[3]);
+ el("era60").value=row?row[0]:"昭和";
+ ["ey60","em60","ed60"].forEach((k,i)=>el(k).value=row?String(Number(iso.split("-")[i])-(i?0:row[1])):"");
+}
+function fromEra60(){
+ const row=eras60.find(x=>x[0]===val("era60"));
+ const parts=["ey60","em60","ed60"].map(k=>val(k).normalize("NFKC").trim());
+ if(parts[0]==="元")parts[0]="1";
+ let iso="";
+ if(parts.every(v=>/^\d{1,2}$/.test(v)&&Number(v)>0))
+ iso=normalizeBirthInput([row[1]+Number(parts[0]),parts[1],parts[2]].join("-"));
+ if(!date60(iso)||iso<row[2]||iso>row[3])iso="";
+ el("birth").value=iso;
+ report60(iso,!iso&&parts.some(Boolean)?(parts.every(Boolean)?"元号と日付をご確認ください。":"年・月・日を入力してください。"):"");
+}
+function onBirthTyping(v){onBirthInput(v,false)}
+function onBirthInput(v,finalize=false){
+ const raw=String(v||"").normalize("NFKC").trim();
+ const iso=normalizeBirthInput(raw);
+ const good=date60(iso)?iso:"";
+ if(finalize&&good)el("birth").value=good;
+ syncEra60(good);
+ report60(good,raw&&!good?"西暦の年月日をご確認ください。":"");
+}
+function restore60(){
+ resetReading60();
+ const iso=normalizeBirthInput(val("birth"));
+ syncEra60(iso);el("birthPicker").value=iso;
+ el("birthHint60").textContent=iso?formatJapaneseEraDate(iso)+"（西暦 "+iso.slice(0,4)+"年）":"";
+ el("birthHint60").style.color="var(--green-dark)";
+}
+function checkBirth60(){
+ const raw=val("birth").trim();
+ if(!raw&&!["ey60","em60","ed60"].some(k=>val(k).trim()))return true;
+ if(!date60(normalizeBirthInput(raw.normalize("NFKC")))){alert("生年月日をご確認ください。和暦の年・月・日をすべて入力するか、空欄にしてください。");return false}
+ onBirthInput(raw,true);return true;
 }
 
-function onBirthInput(v, finalize = false) {
-  const raw = String(v || "").trim();
-  if (!raw) return;
-  const iso = normalizeBirthInput(raw);
-  if (!iso) return;
-  if (finalize && el("birth")) el("birth").value = iso;
-  const picker = el("birthPicker");
-  if (picker) picker.value = iso;
-  calcAgeFrom(iso);
-  updateElderly();
-}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 // ──────────────── フリガナ自動入力・補助 ────────────────
@@ -3162,54 +3215,115 @@ function guessKanaFromName(name) {
   return "";
 }
 
-function autoKana(name) {
-  const kanaEl = el("customerKana");
-  if (!kanaEl) return;
-
-  if (kanaEl.dataset.manual === "1") return;
-
-  const guessed = guessKanaFromName(name);
-  kanaEl.value = guessed;
-
-  const hint = el("kanaAutoHint");
-  if (hint) {
-    if (guessed) {
-      hint.textContent = "自動入力しました。読みが違う場合は修正してください。";
-      hint.style.color = "var(--green-dark)";
-    } else if (String(name || "").trim()) {
-      hint.textContent = "漢字の読みを自動判定できないため、ふりがなを入力してください。";
-      hint.style.color = "#d97706";
-    } else {
-      hint.textContent = "";
-    }
-  }
+let reading60=new Map(),ime60=null;
+function resetReading60(){
+ reading60.clear();ime60=null;
+ const k=el("customerKana");k.dataset.manual=k.value.trim()?"1":"";
+ el("kanaAutoHint").textContent="";
+ if(k.value.trim()&&val("customerName"))reading60.set(val("customerName"),k.value.trim());
 }
-
-function focusKanaIfNeeded() {
-  const nameEl = el("customerName");
-  const kanaEl = el("customerKana");
-  if (!nameEl || !kanaEl) return;
-  if (nameEl.value.trim() && !kanaEl.value.trim()) {
-    setTimeout(() => kanaEl.focus(), 80);
-  }
+function hira60(s){return kanaToHira((s||"").normalize("NFKC")).replace(/\s+/g," ")}
+function lookup60(s){
+ if(!s)return "";
+ const clean=hira60(s);
+ if(/^[ぁ-ゖー ]+$/.test(clean))return clean;
+ if(reading60.has(s))return reading60.get(s);
+ const parts=s.trim().split(/\s+/);
+ if(s.trim()!==s)return (s.match(/^\s+/)?" ":"")+lookup60(s.trim())+(s.match(/\s+$/)?" ":"");
+ if(parts.length>1){
+ const reads=parts.map(lookup60);return reads.every(Boolean)?reads.join(" "):"";
+ }
+ 
+ if(KANA_SURNAME_DICT[s]||KANA_GIVEN_DICT[s])return KANA_SURNAME_DICT[s]||KANA_GIVEN_DICT[s];
+ const [a,b]=splitJapaneseName(s);
+ return b&&KANA_SURNAME_DICT[a]&&KANA_GIVEN_DICT[b]?guessKanaFromName(s):"";
 }
+function autoKana(name){
+ const k=el("customerKana"),hint=el("kanaAutoHint");
+ if(ime60||k.dataset.manual==="1")return;
+ const value=lookup60(name);
+ k.value=value;
+ hint.textContent=value?"読みをご確認ください。直接修正できます。":name.trim()?"読みを取得できませんでした。ふりがなを入力してください。":"";
+ hint.style.color=value?"var(--green-dark)":"#a4520a";
+}
+function observe60(e){
+ if(!ime60)return;
+ const v=hira60(e.data);
+ if(/^[ぁ-ゖー ]+$/.test(v))ime60.read=v;
+}
+function bindReading60(){
+ const n=el("customerName"),k=el("customerKana");
+ n.addEventListener("compositionstart",()=>{
+ const start=n.selectionStart??n.value.length,end=n.selectionEnd??start;
+ ime60={left:n.value.slice(0,start),right:n.value.slice(end),read:""};
+ });
+ n.addEventListener("compositionupdate",observe60);
+ n.addEventListener("input",e=>{if(ime60)observe60(e);else autoKana(n.value)});
+ n.addEventListener("compositionend",e=>{
+ const z=ime60;ime60=null;
+ if(z&&e.data&&z.read){
+ reading60.set(e.data,z.read);
+ const parts=[z.left,e.data,z.right].filter(Boolean);
+ const reads=parts.map(p=>lookup60(p));
+ if(reads.every(Boolean)){
+ const name=parts.join("");
+ const result=reads.join("").replace(/\s+/g," ").trim();
+ reading60.set(name,result);
+ }}
+ autoKana(n.value);
+ });
+ n.addEventListener("change",()=>autoKana(n.value));
+ k.addEventListener("input",e=>{if(!e.isComposing)k.value=hira60(k.value);k.dataset.manual=k.value.trim()?"1":"";el("kanaAutoHint").textContent=""});
+ k.addEventListener("compositionend",()=>{k.value=hira60(k.value);k.dataset.manual=k.value.trim()?"1":""});
+}
+document.addEventListener("DOMContentLoaded",bindReading60);
 
-document.addEventListener("DOMContentLoaded", () => {
-  const nameEl = el("customerName");
-  const kanaEl = el("customerKana");
 
-  if (nameEl) {
-    nameEl.addEventListener("blur", focusKanaIfNeeded);
-  }
 
-  if (kanaEl) {
-    kanaEl.addEventListener("input", () => {
-      kanaEl.value = kanaToHira(kanaEl.value);
-      if (kanaEl.value.trim()) kanaEl.dataset.manual = "1";
-      else kanaEl.dataset.manual = "";
-    });
-  }
-});
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 function calcAge() {
@@ -3792,6 +3906,7 @@ function selectCustomer(id) {
   el("birth").value = c.birth || "";
   el("age").value = c.age || "";
   if (el("generation")) el("generation").value = c.generation || "";
+    restore60();
   el("gender").value = c.gender || "未選択";
   restoreInsuredEntry(c);
   el("source").value = c.source || "紹介";
@@ -4162,6 +4277,7 @@ function saveCustomer() {
   const isCorporate = customerKind === "corporate";
   const name = isCorporate ? val("corporateName").trim() : val("customerName").trim();
   if (!name) { alert(isCorporate ? "法人名を入力してください" : "お名前を入力してください"); return false; }
+  if(!isCorporate&&!checkBirth60())return false;
   syncLinkedInsuredDraft();
   if (insuredEntryMode === "same" && isCorporate && !val("representativeName").trim()) { alert("被保険者が代表者の場合は、代表者名を入力してください。別の方の場合は「別の役員・従業員」を選択してください。"); return false; }
   if (insuredEntryMode === "different" && !insuredDrafts.some(x=>String(x.name||"").trim())) { alert("契約者と異なる被保険者のお名前を入力してください。"); return false; }
@@ -4616,6 +4732,7 @@ function goCustomerPage(clearForm = true, confirmIfSelected = false) {
     });
     // カレンダーピッカーも明示的にクリア
     if (el("birthPicker")) el("birthPicker").value = "";
+    restore60();
     if (el("customerKind")) el("customerKind").value = "individual";
     if (el("corporateName")) el("corporateName").value = "";
     if (el("representativeName")) el("representativeName").value = "";
@@ -6478,6 +6595,7 @@ function loadInterview() {
     restoreCustomerKindUI(getCustomerKind(c));
     const fields = {customerName:c.name,customerKana:c.kana,birth:c.birth,age:c.age,generation:c.generation,gender:c.gender||"未選択",corporateName:c.corporateName,representativeName:c.representativeName,source:c.source||"紹介",meetingStatus:c.meetingStatus||"初回面談"};
     Object.entries(fields).forEach(([id,value])=>{if(el(id)) el(id).value=value||"";});
+    restore60();
     restoreInsuredEntry(c);
   }
   app.needs = s.needs || [];
