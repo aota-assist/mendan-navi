@@ -2,7 +2,7 @@
 <html lang="ja"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
 
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>比較・意向確認ナビ v40.57｜被保険者入力かんたん版</title>
+<title>比較・意向確認ナビ v40.59｜被保険者入力かんたん版</title>
 <style>
 :root {
   --bg: #f5f2ed;
@@ -1089,27 +1089,27 @@ body.app-locked .app-body {
 }
 
 </style>
-<script>
-// クリーン配布版：この配布ファイルを初めて開いた時だけ、面談ナビ関連の保存データを削除します。
-// 旧クリーン版の「unknown_done」キーが残っていても、必ず初回初期化されるように固定IDを分けています。
-(function(){
-  var CLEAN_ID = "v40_37_static_2026_07_09";
-  var CLEAN_KEY = "ins_nav_clean_distribution_" + CLEAN_ID + "_done";
-  try {
-    if (localStorage.getItem(CLEAN_KEY) === "1") return;
-    var prefixes = ["ins_nav_", "mendan_", "menda_navi_"];
-    var remove = [];
-    for (var i = 0; i < localStorage.length; i++) {
-      var k = localStorage.key(i);
-      if (k && prefixes.some(function(prefix){ return k.indexOf(prefix) === 0; })) remove.push(k);
-    }
-    remove.forEach(function(k){ localStorage.removeItem(k); });
-    localStorage.setItem(CLEAN_KEY, "1");
-  } catch(e) {
-    console.warn("クリーン配布版の初期化に失敗しました。", e);
-  }
-})();
-</script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 </head>
 <body class="">
 
@@ -1670,6 +1670,7 @@ body.app-locked .app-body {
       </div>
     </div>
 
+    <div id="review59" class="note-box info" style="margin:10px 0"></div>
     <div class="btns">
       <button class="btn btn-primary" onclick="if(requireAgentConfirm('保存'))saveInterview()">💾 保存</button>
       <button class="btn btn-accent" onclick="generateDocumentFromSignPage()">🖨 意向確認書を生成</button>
@@ -1764,7 +1765,7 @@ body.app-locked .app-body {
             </select>
           </div>
         </div>
-
+<fieldset style="border:1px solid #bcced0;border-radius:10px"><legend>法人の比較候補・成約欄に表示する分野</legend><div id="routes59"></div><small>複数選択可。販売停止の商品は表示されません。個人の設定には影響しません。</small></fieldset>
         <div>
           <label style="font-size:13px;font-weight:600;color:var(--text-mid);display:block;margin-bottom:5px">商品概要・特徴 <span style="font-size:11px;font-weight:400">（一覧に表示される短い説明）</span></label>
           <textarea id="editProductNote" rows="2" placeholder="例：2025年4月改定。診断給付型。終身型。上皮内がん含む払込免除あり。" style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;resize:vertical"></textarea>
@@ -1893,7 +1894,7 @@ body.app-locked .app-body {
 <script>
 // ──────────────── 設定（保険会社名はここで変更） ────────────────
 // ── アプリバージョン管理（バージョンが変わると旧データを全クリア） ──
-const APP_VERSION = "40.57";
+const APP_VERSION = "40.59";
 const STORED_VERSION_KEY = "ins_nav_app_version";
 
 
@@ -2318,61 +2319,62 @@ function isQuotaExceededError(e) {
 function clonePlain(obj) {
   try { return JSON.parse(JSON.stringify(obj || {})); } catch(e) { return obj || {}; }
 }
-
-function stripHeavyFieldsForArchive(state) {
-  const s = clonePlain(state);
-  if (s.signs) { s.signs.customer = ""; s.signs.agent = ""; }
-  if (s._savedSigns) { s._savedSigns.customer = ""; s._savedSigns.agent = ""; }
-  // 編集済み意向確認書HTMLには署名画像が含まれることがあるため、古い履歴では削除する
-  if (s.printHtmlEdited) s.printHtmlEdited = "";
-  if (s._printHtmlEdited) s._printHtmlEdited = "";
-  return s;
+function basis59(s=app){
+ const rows=Object.entries(s.recommendations||{}).sort(([x],[y])=>x.localeCompare(y)).map(([k,r])=>[k,...["status","insuredId","insuredName","contract","premiumFirst","premiumFinal","premiumNote","agentReason","customerReason","compareTargets","compareAxis","memo","extraContracts"].map(f=>r[f]||"")]);
+ const c=s.customer||{};
+ return JSON.stringify([c.id,c.name,c.birth,c.insureds||[],s.needs||[],s.answers||{},rows]);
 }
-
-function pruneHistoryForStorage(hist) {
-  const arr = Array.isArray(hist) ? hist : [];
-  return arr.slice(0, 20).map((s, idx) => idx >= 3 ? stripHeavyFieldsForArchive(s) : s);
+function guardRevision59(){
+ if(!app._basis59||app._basis59===basis59())return true;
+ if(!app._printHtmlEdited&&!app._savedSigns?.customer&&!app._savedSigns?.agent){app._basis59="";return true;}
+ const old=app._historyId;
+ if(!app.customer?.id||!old||!getInterviewHistory(app.customer.id).some(x=>x._historyId===old&&(x.printHtmlEdited||x.signs?.customer||x.signs?.agent))){
+   setStatus("変更前の署名済み記録が履歴にありません。元の内容を確認して別の面談として保存してください。","warn");return false;
+ }
+ app._historyId="h_"+Date.now()+"_rev";
+ app._revisionOf59=old; app._basis59=""; app._printHtmlEdited=""; app._savedSigns={customer:"",agent:""};
+ clearSignatureCanvases();
+ if(el("printArea"))el("printArea").innerHTML="";
+ if(el("agentConfirmCheck"))el("agentConfirmCheck").checked=false;
+ alert("契約内容が変わりました。変更前の記録は面談履歴に残し、変更後は別の記録にしました。内容を確認し、必要な署名を取り直してください。");
+ return true;
 }
-
-function purgeOldSignatureDataFromStorage(exceptKey) {
-  const keys = [];
-  for (let i = 0; i < localStorage.length; i++) {
-    const k = localStorage.key(i);
-    if (k) keys.push(k);
-  }
-  keys.forEach(k => {
-    if (k === exceptKey) return;
-    if (!(k.startsWith("ins_nav_hist_") || k.startsWith("ins_nav_iv_") || k === INTERVIEW_KEY)) return;
-    try {
-      const raw = localStorage.getItem(k);
-      if (!raw) return;
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        localStorage.setItem(k, JSON.stringify(pruneHistoryForStorage(parsed)));
-      } else if (parsed && typeof parsed === "object") {
-        // 最新キャッシュはテキストを優先して署名だけ削る
-        localStorage.setItem(k, JSON.stringify(stripHeavyFieldsForArchive(parsed)));
-      }
-    } catch(e) {}
-  });
+function review59(){
+ const errors=[],notes=[],insured=app.customer?.insureds||[];
+ for(const key of recKeys()){
+ const r=app.recommendations[key];if(!r||r._carried)continue;
+ const n=needOfKey(key),label=(needLabels[n]||n)+" "+(insuredNameOfRec(r)||"");
+ const person=insured.find(x=>x.id===r.insuredId&&x.confirmed!==false&&x.name);
+ const check=(status,name,tag)=>{
+ if(!["成約","申込意向あり・次回手続き"].includes(status))return;
+ if(!person)errors.push(tag+"：被保険者を確認してください");
+ if(!name?.trim()||name==="その他・別途メモ"&&!r.memo?.trim())errors.push(tag+"：商品名を指定してください");
+ if(n.startsWith("hojin_")&&name&&!corporateLogic59(n).contractOptions.includes(name))errors.push(tag+"：現在の取扱商品・分野を確認してください");
+ if(/将来のお守り/.test(name||"")){
+ const age=calculateAgeFromBirth(person?.birth);
+ if(age==null||(/V1/.test(name)?age<20||age>60:age>70))notes.push(tag+"：被保険者の契約年齢を設計書で確認してください");
+ }
+ };
+ check(r.status,r.contract,label);
+ if(r.status==="成約"){
+ if(!r.agentReason?.trim())notes.push(label+"：推奨理由が未記入（推奨した場合）");
+ if(!r.customerReason?.trim())notes.push(label+"：選択理由が未記入（聞き取った場合）");
+ if(!r.premiumFirst&&!r.premiumFinal)notes.push(label+"：保険料が未記入");
+ }
+ if(r.status==="申込意向あり・次回手続き"&&!r.nextDate)notes.push(label+"：次回日程を確認してください");
+ if(key==="death")(r.extraContracts||[]).forEach((x,i)=>check(x.status,x.product,label+" 追加"+(i+1)));
+ }
+ const box=el("review59");
+ if(box)box.innerHTML="<b>保存前の確認</b><br>"+([...errors,...notes].map(esc).join("<br>")||"商品・被保険者に入力漏れは見つかりませんでした。");
+ return errors;
 }
-
-function safeSaveLocalStorage(key, dataString) {
-  try {
-    localStorage.setItem(key, dataString);
-    return true;
-  } catch(e) {
-    if (!isQuotaExceededError(e)) throw e;
-    console.warn("localStorage容量制限に達したため、古い署名画像を整理して再保存します。", e);
-    purgeOldSignatureDataFromStorage(key);
-    try {
-      localStorage.setItem(key, dataString);
-      setStatus?.("⚠ 端末容量を保護するため、古い面談履歴の署名画像を整理しました。", "warn");
-      return true;
-    } catch(err) {
-      alert("❌ 端末の保存容量が不足しています。全顧客バックアップを取得後、古い履歴やブラウザキャッシュを整理してください。");
-      return false;
-    }
+function pruneHistoryForStorage(hist){return Array.isArray(hist)?hist:[];}
+function safeSaveLocalStorage(key,dataString){
+  try{localStorage.setItem(key,dataString);window._quota59=false;return true}
+  catch(e){
+    const msg="保存できませんでした。過去の履歴は自動削除していません。画面を閉じず、全顧客バックアップと現在の面談の書き出しを行い、空き容量を確認してください。";
+    setStatus(msg,"err");if(!window._quota59)alert(msg);window._quota59=true;
+    return false;
   }
 }
 
@@ -2394,6 +2396,7 @@ function clearSignatureCanvases() {
   ["customerSign", "agentSign"].forEach(id => {
     const canvas = el(id);
     if (!canvas) return;
+    canvas._restore59=(canvas._restore59||0)+1;
     const ctx = canvas.getContext("2d");
     if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (typeof SIGN_CANVAS_STATE !== "undefined") {
@@ -2429,6 +2432,7 @@ function deepClearAppSession(options = {}) {
   app.elderlyCompanion = {};
   restoreElderlyCompanionUI({});
   app._printHtmlEdited = "";
+  app._basis59="";app._revisionOf59="";
   app.intentProgress = null;
   app._forceRegenerateDocument = false;
   app._closingType = "";
@@ -2453,10 +2457,10 @@ function sanitizeModeData(kind) {
       app.answers.hojinConcerns = known.includes(app.answers.hojinConcerns) ? [app.answers.hojinConcerns] : [];
     }
     delete app.answers.mainConcerns;
-    ["cancerPriority","cancerEpithelial","medicalPriority","deathPurpose","deathFuneralNeed","deathPeriod","incomeAmount","incomePeriod","assetPurpose","investmentExperience","riskTolerance","retirementConcern","carePriority"].forEach(k => delete app.answers[k]);
+    ["cancerPriority","cancerEpithelial","medicalPriority","deathPurpose","deathFuneralNeed","deathPeriod","deathGoal","deathRisk","incomeAmount","incomePeriod","assetPurpose","investmentExperience","riskTolerance","retirementConcern","carePriority"].forEach(k => delete app.answers[k]);
   } else {
     app.answers.contractType = "個人";
-    ["hojinScale","hojinConcerns","hojinLoan","hojinRetire","hojinSuccessor"].forEach(k => delete app.answers[k]);
+    ["hojinScale","hojinConcerns","hojinLoan","hojinRetire","hojinSuccessor","hojinPeople","hojinRisks","hojinFocus"].forEach(k => delete app.answers[k]);
   }
 }
 // 面談履歴を取得（配列、新しい順）
@@ -2492,8 +2496,8 @@ function saveToHistory(customerId, state) {
     hist.unshift(state);
   }
   const prunedHist = pruneHistoryForStorage(hist);
-  safeSaveLocalStorage(historyKey(customerId), JSON.stringify(prunedHist));
-  safeSaveLocalStorage(interviewKey(customerId), JSON.stringify(state));
+  if(!safeSaveLocalStorage(historyKey(customerId), JSON.stringify(prunedHist)))return false;
+  return safeSaveLocalStorage(interviewKey(customerId), JSON.stringify(state));
 }
 
 let app = {
@@ -2517,7 +2521,7 @@ const needLabels = _withInsuredKeys({
   corporate:      "法人向け保険",
   hojin_death:    "法人事業保障",
   hojin_retire:   "役員退職金準備",
-  hojin_welfare:  "福利厚生・事業承継"
+  hojin_welfare:"従業員福利厚生", hojin_succession:"相続・事業承継"
 });
 
 const questionTemplates = {
@@ -2582,6 +2586,9 @@ const questionTemplates = {
     type:"single",
     options:["決定済み","候補あり","未定"]
   },
+  hojinPeople:{id:"hojinPeople",type:"multi",title:"【法人⑥】どなたの保障ですか？（複数可・任意）",options:[["経営者","経営者"],["役員","役員"],["従業員","従業員"],["後継者","後継者"]]},
+  hojinRisks:{id:"hojinRisks",type:"multi",title:"【法人⑦】どんな場合に資金が必要ですか？（複数可・任意）",options:["死亡","三大疾病","就労不能","介護","借入返済","死亡退職金・弔慰金","勇退退職金","自社株・承継"].map(v=>[v,v])},
+  hojinFocus:{id:"hojinFocus",type:"single",title:"【法人⑧】最も重視することは何ですか？（任意）",options:["保障と保険料","保障と退職金の両立","解約返戻金","運用による資金準備","一生涯の保障","説明を聞いてから決めたい"]},
   needConfirm: {
     id:"needConfirm",
     title:"今回、詳しく確認したい保障をすべて選んでください。（複数選択可）",
@@ -2623,6 +2630,8 @@ const questionTemplates = {
     type:"single",
     options:["子どもが独立するまで","配偶者の老後まで","一生涯（終身）","まだわからない"]
   },
+  deathGoal:{id:"deathGoal",need:"death",type:"single",title:"死亡保障とあわせて希望されることはありますか？（任意）",options:["死亡保障を中心にしたい","資産形成も希望する","解約返戻金を重視する","保険料を抑えたい","説明を聞いてから決めたい"]},
+  deathRisk:{id:"deathRisk",need:"death",type:"single",title:"運用により将来の受取額が変動することについて、どうお考えですか？（任意）",options:["安定性を重視したい","変動を理解したうえで検討したい","詳しい説明を聞きたい"]},
   incomeAmount: {
     id:"incomeAmount", need:"income",
     title:"働けなくなった時、毎月いくら残したいですか？",
@@ -2670,7 +2679,7 @@ const questionTemplates = {
 const questionsByNeed = {
   cancer:        ["cancerPriority","cancerEpithelial"],
   medical:       ["medicalPriority"],
-  death:         ["deathPurpose","deathFuneralNeed","deathPeriod"],
+  death:         ["deathPurpose","deathFuneralNeed","deathPeriod","deathGoal","deathRisk"],
   income:        ["incomeAmount","incomePeriod"],
   asset:         ["assetPurpose","investmentExperience","riskTolerance"],
   retirement:    ["retirementConcern"],
@@ -2678,7 +2687,7 @@ const questionsByNeed = {
   // 法人（個別質問なし・ヒアリングは専用フローで実施済み）
   hojin_death:   [],
   hojin_retire:  [],
-  hojin_welfare: []
+  hojin_welfare: [], hojin_succession: []
 };
 
 // idで高速検索するマップ（questionTemplates定義後に生成）
@@ -2821,7 +2830,7 @@ function showPage(id) {
       setStatus("質問フローの表示を復元できませんでした。顧客を選び直してください。", "err");
     }
   }
-  if (id === "signPage") { updateElderly(); syncElderlyCompanionCardVisibility(); updateCheckLabels(); updateCheckProgress(); }
+  if (id === "signPage") { review59(); updateElderly(); syncElderlyCompanionCardVisibility(); updateCheckLabels(); updateCheckProgress(); }
   // 提案ページ表示時は常に最新のapp.recommendationsで再描画
   if (id === "recommendPage" && app.needs && app.needs.length > 0) {
     syncElderlyCompanionCardVisibility();
@@ -2881,9 +2890,9 @@ function formatJapaneseEraDate(birthStr) {
 function collectElderlyCompanionFromDom() {
   const fallback = app.elderlyCompanion || {};
   return {
-    name: (el("elderlyCompanionName")?.value || fallback.name || "").trim(),
-    relation: (el("elderlyCompanionRelation")?.value || fallback.relation || "").trim(),
-    birth: (el("elderlyCompanionBirth")?.value || fallback.birth || "").trim(),
+    name: (el("elderlyCompanionName")?.value ?? fallback.name ?? "").trim(),
+    relation: (el("elderlyCompanionRelation")?.value ?? fallback.relation ?? "").trim(),
+    birth: (el("elderlyCompanionBirth")?.value ?? fallback.birth ?? "").trim(),
     explainChecked: !!(el("elderlyCompanionExplainCheck") ? el("elderlyCompanionExplainCheck").checked : fallback.explainChecked),
     intentChecked: !!(el("elderlyCompanionIntentCheck") ? el("elderlyCompanionIntentCheck").checked : fallback.intentChecked)
   };
@@ -2956,8 +2965,8 @@ function onElderlyCompanionInput(doSave = true) {
 
 function hasValidElderlyCompanion(s) {
   const info = (s && s.elderlyCompanion) ? s.elderlyCompanion : getElderlyCompanionInfo();
-  const age = info.age != null ? Number(info.age) : calculateAgeFromBirth(info.birth);
-  return !!(info.name && info.relation && info.birth && age !== null && age <= 69 && info.explainChecked && info.intentChecked);
+  const age=calculateAgeFromBirth(info.birth);
+  return !!(info.name?.trim() && info.relation?.trim() && info.birth && age !== null && age <= 69 && info.explainChecked && info.intentChecked);
 }
 
 function buildElderlyCompanionRecordHtml(info) {
@@ -2985,7 +2994,7 @@ function buildElderlyCompanionRecordHtml(info) {
 
 function hasElderlyContractSelected() {
   if (!app.recommendations || typeof app.recommendations !== "object") return false;
-  return Object.values(app.recommendations).some(r => String(r?.status || "").startsWith("成約"));
+  return Object.values(app.recommendations||{}).some(r=>String(r?.status||"").startsWith("成約")||r?.extraContracts?.some(x=>x.status==="成約"));
 }
 
 function syncElderlyCompanionCardVisibility(forceShow = false) {
@@ -3421,7 +3430,7 @@ function hasFollowupStatusSelected() {
 }
 
 function hasFinalContractSelected() {
-  return Object.values(app.recommendations || {}).some(r => r && r.status === "成約");
+  return hasElderlyContractSelected();
 }
 
 function shouldClearNextMeetingForFinalContract() {
@@ -3483,7 +3492,7 @@ function rowClass(dateStr, custOrId) {
         const carriedNeeds = new Set((latest._carriedContracts || []).map(cc => insuredNeedIdentity(cc.need, cc)));
         const recs = Object.entries(latest.recommendations || {});
         // 高齢×初回面談の成約は contracted 色にしない
-        const hasValidContract = recs.some(([need, r]) =>
+        const hasValidContract = extraRows59(latest).length>0||recs.some(([need, r]) =>
           ["成約","申込意向あり・次回手続き"].includes(r.status) &&
           !carriedNeeds.has(insuredNeedIdentity(need, r)) &&
           !isElderlyFirstSession(latest, _c)
@@ -3497,6 +3506,14 @@ function rowClass(dateStr, custOrId) {
   return "";
 }
 
+function activeHistory59(hist){
+ const prior=new Set(hist.map(s=>s.revisionOf59).filter(Boolean));
+ return hist.filter(s=>!prior.has(s._historyId));
+}
+function extraRows59(s){
+ const r=s.recommendations?.death;
+ return (r?.extraContracts||[]).filter(x=>x.product&&x.status==="成約"&&!isInvalidElderlyFirstContract(s,s.customer,x.status)).map(x=>({...x,contract:x.product,insuredId:r.insuredId,insuredName:r.insuredName}));
+}
 function renderDashboard() {
   const panel = el("dashboardPanel");
   if (!panel) return;
@@ -3507,7 +3524,7 @@ function renderDashboard() {
   let contracted = 0, inProgress = 0, overdue = 0;
   list.forEach(c => {
     try {
-      const hist = getInterviewHistory(c.id);
+      const hist = activeHistory59(getInterviewHistory(c.id));
       // ダッシュボードの「成約件数」は、申込意向ではなく成約確定分だけを集計する。
       const contractedStatuses = ["成約"];
       const inProgressStatuses = ["次回再提案","設計書持ち帰り","家族に相談"];
@@ -3519,9 +3536,10 @@ function renderDashboard() {
       let hasInProgress = false;
       hist.forEach(s => {
         const recs = s.recommendations || {};
+        extraRows59(s).forEach(x=>contractedProducts.add(JSON.stringify([x.product.trim(),x.insuredId||""])));
         // _carriedContracts も含めて成約商品をカウント（商品単位で重複排除）
         (s._carriedContracts || []).forEach(cc => {
-          contractedProducts.add(JSON.stringify([(cc.product || cc.need).split("（")[0].trim(), cc.insuredId || insuredIdOfKey(cc.need)]));
+          contractedProducts.add(JSON.stringify([(cc.product || cc.need).trim(), cc.insuredId || insuredIdOfKey(cc.need)]));
         });
         Object.entries(recs).forEach(([need, r]) => {
           // 高齢×初回面談の成約は高齢募集ルール上カウントしない（共通関数で判定）
@@ -3529,7 +3547,7 @@ function renderDashboard() {
             const identity = insuredNeedIdentity(need, r);
             if (!seenNeeds.has(identity)) {
               seenNeeds.add(identity);
-              contractedProducts.add(JSON.stringify([(r.contract || r.product || need).split("（")[0].trim(), r.insuredId || insuredIdOfKey(need)]));
+              contractedProducts.add(JSON.stringify([(r.contract || r.product || need).trim(), r.insuredId || insuredIdOfKey(need)]));
             }
           }
           // 最新履歴のみで次回提案を判定
@@ -3599,9 +3617,9 @@ function renderCustomerList() {
   } else if (dashFilter === "contracted") {
     list = list.filter(c => {
       try {
-        const hist = getInterviewHistory(c.id);
+        const hist = activeHistory59(getInterviewHistory(c.id));
         return hist.some(s => {
-          // 高齢×初回の成約は成約顧客フィルタから除外（共通関数で判定）
+          if(extraRows59(s).length)return true;
           if (Object.values(s.recommendations||{}).every(r =>
             isInvalidElderlyFirstContract(s, c, r.status) || r.status !== "成約"
           ) && !(s._carriedContracts||[]).length) return false;
@@ -3654,7 +3672,7 @@ function renderCustomerList() {
     let hasSavedData = false;
     let histCount = 0;
     try {
-      const hist = getInterviewHistory(c.id);
+      const hist = activeHistory59(getInterviewHistory(c.id));
       histCount = hist.length;
       hasSavedData = histCount > 0;
       const contractStatuses = ["成約"]; // 成約済みバッジは「成約」のみ
@@ -3666,6 +3684,7 @@ function renderCustomerList() {
       // まず _carriedContracts から収集（引き継ぎ元の成約情報）
       hist.forEach(s => {
         (s._carriedContracts || []).forEach(cc => {
+          if(cc.extra59){allContracted.set("death#extra"+cc.product+"-"+cc.insuredId,{contract:cc.product,status:"成約"});return;}
           if (!allContracted.has(cc.need)) {
             allContracted.set(cc.need, { contract: cc.product, product: cc.product, status: "成約" });
           }
@@ -3674,7 +3693,7 @@ function renderCustomerList() {
       // 次に recommendations から今回成約分を収集（重複はスキップ）
       // 高齢×初回面談セッションの成約は除外
       hist.forEach(s => {
-        // 高齢×初回の成約は成約バッジに出さない（共通関数で判定）
+        extraRows59(s).forEach(x=>allContracted.set("death#extra"+x.product+"-"+x.insuredId,x));
         const hasAnyValidContract = Object.values(s.recommendations||{}).some(r =>
           !isInvalidElderlyFirstContract(s, c, r.status) && ["成約","申込意向あり・次回手続き"].includes(r.status)
         );
@@ -3698,7 +3717,7 @@ function renderCustomerList() {
         // 例：asset と retirement が両方 SOVANI で成約 → 「資産形成・老後資金」として1バッジ
         const productToNeeds = new Map();
         [...allContracted.entries()].forEach(([need, r]) => {
-          const productKey = (r.contract || r.product || need).split("（")[0].trim();
+          const productKey = (r.contract || r.product || need).trim();
           if (!productToNeeds.has(productKey)) productToNeeds.set(productKey, { needs: [], r });
           productToNeeds.get(productKey).needs.push(need);
         });
@@ -3706,7 +3725,7 @@ function renderCustomerList() {
           [...productToNeeds.entries()].map(([productKey, { needs: ns, r }]) => {
             const _u = [...new Set(ns.map(n => esc((needLabels||{})[n]||n)))];
             const label = _u.join("・") + (ns.length > _u.length ? `（${ns.length}名）` : "");
-            const product = r.contract ? esc(r.contract.split("｜").pop().split("（")[0]) : "";
+            const product = r.contract ? esc(r.contract.split("｜").pop()) : "";
             return `<span style="font-size:10px;background:#d1fae5;color:#065f46;border-radius:10px;padding:2px 8px;font-weight:700">✅ ${label}${product?" · "+product:""}　成約済</span>`;
           }).join("") + `</div>`;
       }
@@ -3814,6 +3833,7 @@ function selectCustomer(id) {
       restoreIntentProposal(s);
       app._closingType = s.closingType || "";
       app._printHtmlEdited = s.printHtmlEdited || "";
+  app._basis59=s.basis59||(s.printHtmlEdited||s.signs?.customer||s.signs?.agent?basis59(s):"");app._revisionOf59=s.revisionOf59||"";
       if (app._printHtmlEdited && el("printArea")) el("printArea").innerHTML = app._printHtmlEdited;
       if (el("managerNeed")) el("managerNeed").value = s.managerNeed || "不要";
       if (el("managerName")) el("managerName").value = s.managerName || "";
@@ -3856,6 +3876,7 @@ function selectCustomer(id) {
     app._savedSigns = { customer: "", agent: "" };
     app._savedChecks = {};
     app._printHtmlEdited = "";
+  app._basis59="";app._revisionOf59="";
     restoreIntentProposal({});
     app.intentProgress = null;
     ["intentMemo","intentPolished","importantMemo","importantPolished","participants","managerName",
@@ -3908,7 +3929,8 @@ function openHistoryModal(c, hist) {
     const date = formatJapaneseYmd(getSessionInterviewDate(s));
     const status = s.customer?.meetingStatus || "不明";
     const contracted = Object.entries(s.recommendations||{})
-      .filter(([,r]) => contractedStatuses.includes(r.status));
+      .filter(([,r]) => r.status==="成約");
+    (s.recommendations?.death?.extraContracts||[]).forEach((x,i)=>{if(x.status==="成約"&&x.product)contracted.push(["death#extra"+i,{...x,contract:x.product}])});
     // 今回面談の新規成約（recommendations 内で _carriedContracts に含まれないもの）
     const carriedNeedsSet = new Set((s._carriedContracts || []).map(cc => insuredNeedIdentity(cc.need, cc)));
     const isElderlyFirst = isElderlyFirstSession(s, c);
@@ -3938,7 +3960,7 @@ function openHistoryModal(c, hist) {
       ? `<div style="margin-top:6px;padding:5px 10px;background:#fff3cd;border:1px solid #ffc107;border-radius:6px;font-size:11px;color:#7a5800;font-weight:700">⚠ 高齢募集ルール要確認：70歳以上の初回面談では複数回面談・上席確認が必要です</div>`
       : "";
     return `<div class="history-item" onclick="viewInterviewRecord('${esc(c.id)}','${esc(hid)}');closeHistoryModal()">
-      <div class="hi-date">📅 ${date}　<span style="font-size:11px;font-weight:400;color:var(--text-mid)">${esc(status)}</span></div>
+      <div class="hi-date">${s.revisionOf59?"修正版　":""}📅 ${date}　<span style="font-size:11px;font-weight:400;color:var(--text-mid)">${esc(status)}</span></div>
       <div style="display:flex;align-items:center;gap:8px;margin:7px 0 3px" onclick="event.stopPropagation()">
         <label style="font-size:11px;color:var(--text-mid);font-weight:700;white-space:nowrap">面談日を修正</label>
         <input type="date" value="${esc(getSessionInterviewDate(s))}" aria-label="${esc(status)}の面談日"
@@ -4007,6 +4029,7 @@ function updateHistoryInterviewDate(customerId, historyId, newDate) {
   if (activeSession) {
     app.intentProgress = activeSession.intentProgress || null;
     app._printHtmlEdited = activeSession.printHtmlEdited || "";
+  app._basis59=activeSession.basis59||(activeSession.printHtmlEdited||activeSession.signs?.customer||activeSession.signs?.agent?basis59(activeSession):"");app._revisionOf59=activeSession.revisionOf59||"";
     if (app._historyId === historyId) {
       app._interviewDate = newDate;
       app._documentCreatedDate = session.documentCreatedDate;
@@ -4079,6 +4102,7 @@ function viewInterviewRecord(customerId, historyId) {
     try {
       // 後日手修正済みの意向確認書が保存されている場合は、再生成せずその内容を優先表示
       app._printHtmlEdited = s.printHtmlEdited || "";
+  app._basis59=s.basis59||(s.printHtmlEdited||s.signs?.customer||s.signs?.agent?basis59(s):"");app._revisionOf59=s.revisionOf59||"";
       if (app._printHtmlEdited && el("printArea")) {
         el("printArea").innerHTML = app._printHtmlEdited;
         setPrintEditMode(false);
@@ -4333,7 +4357,14 @@ function continueInterview() {
     app.recommendations[k] = rec;
   };
   previousNeeds.forEach(need => {
-    const r = (cleanedS.recommendations || {})[need] || {};
+    const r = {...((cleanedS.recommendations || {})[need] || {})};
+    if(need==="death"&&r.extraContracts?.length){
+      if(!prevWasElderlyFirst) for(const x of r.extraContracts.filter(x=>x.status==="成約"&&x.product)){
+       if(!app._carriedContracts.some(y=>y.extra59&&y.product===x.product&&y.insuredId===r.insuredId))
+         app._carriedContracts.push({need,label:"死亡保障（追加）",product:x.product,insuredId:r.insuredId,insuredName:r.insuredName,status:x.status,extra59:true,previousDate:getSessionInterviewDate(cleanedS)});
+      }
+      r.extraContracts=r.extraContracts.filter(x=>x.status!=="成約");
+    }
     if (r.status === "成約") {
       // 高齢×初回面談の成約は引き継がず、今回の提案対象として再提案に回す
       if (prevWasElderlyFirst) {
@@ -4402,10 +4433,7 @@ function continueInterview() {
   });
   updateCheckProgress();
   // ── 引き継ぎ時：署名もクリア（新しい面談日のサインが必要） ──
-  ["customerSign","agentSign"].forEach(id => {
-    const c = el(id);
-    if (c) c.getContext("2d").clearRect(0, 0, c.width, c.height);
-  });
+  clearSignatureCanvases();
 
   // 高齢×初回→2回目の場合は警告
   const age = Number(c.age || 0);
@@ -4433,6 +4461,7 @@ function continueInterview() {
   app._savedAt = new Date().toISOString();
   app._documentCreatedDate = _selectedInterviewDate;
   app._printHtmlEdited = "";
+  app._basis59="";app._revisionOf59="";
   app._savedSigns = { customer: "", agent: "" };
   app._savedChecks = {};
   normalizeWizardQueueForCurrentState(
@@ -4616,7 +4645,7 @@ function goCustomerPage(clearForm = true, confirmIfSelected = false) {
 // ──────────────── WIZARD ────────────────
 // v40.10: 引き継ぎ面談・履歴復元後でも、質問フローへ安全に戻すための共通処理
 const PERSONAL_NEED_KEYS_V4010 = ["cancer", "medical", "death", "income", "asset", "retirement", "care"];
-const CORPORATE_NEED_KEYS_V4010 = ["hojin_death", "hojin_retire", "hojin_welfare"];
+const CORPORATE_NEED_KEYS_V4010 = ["hojin_death", "hojin_retire", "hojin_welfare","hojin_succession"];
 
 function isCorporateFlowV4010() {
   return (app.answers && app.answers.contractType === "法人") || getCustomerKind(app.customer) === "corporate";
@@ -4647,7 +4676,7 @@ function buildWizardQueueForCurrentState() {
       questionTemplates.hojinConcerns,
       questionTemplates.hojinLoan,
       questionTemplates.hojinRetire,
-      questionTemplates.hojinSuccessor
+      questionTemplates.hojinSuccessor, questionTemplates.hojinPeople, questionTemplates.hojinRisks, questionTemplates.hojinFocus
     ].filter(Boolean);
   }
 
@@ -4813,7 +4842,7 @@ function isCheckedAnswer(id, value) {
 }
 
 // 法人ヒアリング質問（契約形態以外）は未選択でも通過できるIDセット
-const HOJIN_OPTIONAL_IDS = new Set(["hojinScale","hojinConcerns","hojinLoan","hojinRetire","hojinSuccessor"]);
+const HOJIN_OPTIONAL_IDS = new Set(["hojinScale","hojinConcerns","hojinLoan","hojinRetire","hojinSuccessor","hojinPeople","hojinRisks","hojinFocus"]);
 
 function saveCurrentAnswer() {
   const q = app.queue[app.index];
@@ -4829,7 +4858,7 @@ function saveCurrentAnswer() {
     const sel = document.querySelector(`input[name="${q.id}"]:checked`);
     if (!sel) {
       // 法人ヒアリングは任意 → 「未回答」として保存して通過
-      if (HOJIN_OPTIONAL_IDS.has(q.id)) {
+      if (HOJIN_OPTIONAL_IDS.has(q.id)||["deathGoal","deathRisk"].includes(q.id)) {
         app.answers[q.id] = "未回答";
         return true;
       }
@@ -4892,13 +4921,17 @@ function derivedNeedsFromHojin() {
   if (concerns.includes("kariire"))   set.add("hojin_death");
   if (concerns.includes("taishokukin")) set.add("hojin_retire");
   if (concerns.includes("fukuri"))    set.add("hojin_welfare");
-  if (concerns.includes("souzoku"))   set.add("hojin_retire");
-  if (concerns.includes("shokei"))    set.add("hojin_welfare");
+  const risks=app.answers.hojinRisks||[],people=app.answers.hojinPeople||[];
+  if(concerns.includes("souzoku")||concerns.includes("shokei")||risks.includes("自社株・承継")||people.includes("後継者"))set.add("hojin_succession");
+  if(people.includes("従業員"))set.add("hojin_welfare");
+  if(risks.includes("勇退退職金")||app.answers.hojinFocus==="保障と退職金の両立")set.add("hojin_retire");
+  if(risks.includes("借入返済")||((people.some(v=>["経営者","役員"].includes(v))||!set.size)&&risks.some(v=>!["自社株・承継","勇退退職金"].includes(v))))set.add("hojin_death");
 
   // 退職金未検討/検討中なら追加
   if (retire === "未検討" || retire === "検討中" || retire === "準備済みだが不足") set.add("hojin_retire");
   // 後継者未定なら事業承継を追加
-  if (successor === "未定" || successor === "候補あり") set.add("hojin_welfare");
+  if(!set.size && (successor==="未定"||successor==="候補あり"))set.add("hojin_succession");
+  if(!set.size && people.length)set.add("hojin_death");
 
   // 何も該当しない場合は、勝手に全分野を追加しない（未回答時の過剰提案を防止）
   return [...set];
@@ -4913,14 +4946,14 @@ function nextQuestion() {
   if (q.id === "contractType") {
     const ct = app.answers.contractType;
     if (ct === "法人") {
-      // 法人フロー：法人ヒアリング5問へ
+      // 法人フロー：法人ヒアリング8問へ
       app.queue = [
         questionTemplates.start,
         questionTemplates.hojinScale,
         questionTemplates.hojinConcerns,
         questionTemplates.hojinLoan,
         questionTemplates.hojinRetire,
-        questionTemplates.hojinSuccessor
+        questionTemplates.hojinSuccessor, questionTemplates.hojinPeople, questionTemplates.hojinRisks, questionTemplates.hojinFocus
       ];
       app.index = 1; renderQuestion(); return;
     } else {
@@ -4949,9 +4982,13 @@ function nextQuestion() {
   }
 
   // ── 法人フロー：最後のヒアリング質問を抜けたら提案へ ──
-  if (q.id === "hojinSuccessor") {
+  if (q.id === "hojinFocus") {
     // 法人ヒアリング完了 → need導出 → 提案へ
-    app.needs = derivedNeedsFromHojin();
+    const proposed=derivedNeedsFromHojin();
+    const previous=(app.needs||[]).filter(n=>n.startsWith("hojin_")&&!proposed.includes(n)&&recKeys().some(k=>needOfKey(k)===n&&((app.recommendations[k]?.status||"未提案")!=="未提案"||app.recommendations[k]?.memo||app.recommendations[k]?.agentReason||app.recommendations[k]?.customerReason||app.recommendations[k]?.compareTargets)));
+    app.needs=[...proposed,...previous];
+    if(previous.length)alert("記入済みの提案を残しました。不要な分野は「保障の追加・変更」で外せます。");
+    if(!app.needs.length){app._addMoreMode=true;app.queue=[questionTemplates.start,questionTemplates.needConfirm];app.index=1;renderQuestion();return;}
     buildRecommendations(); saveInterview(); showPage("recommendPage"); return;
   }
 
@@ -4978,6 +5015,54 @@ function updateProgress() {
 }
 
 // ──────────────── PRODUCT LOGIC ────────────────
+function corporateAnswers59(){
+ const a=app.answers||{};
+ return [["対象",a.hojinPeople],["備え",a.hojinRisks],["重視点",a.hojinFocus]].filter(x=>x[1]?.length&&x[1]!=="未回答").map(([k,v])=>k+"："+(Array.isArray(v)?v.join("・"):v)).join(" ／ ");
+}
+function corporateRoutes59(p){
+ if(Array.isArray(p.corpRoutes))return p.corpRoutes;
+ if(p.id.startsWith("s_lb_"))return [...CORPORATE_NEED_KEYS_V4010];
+ const map={
+ hojin_death:"h_mirai h_tokutei2 h_nine h_saimu h_teiki h_group_3d h_long_disability s_teiki_d s_nel s_nel_s s_teiki_p s_teiki_no_return s_choki_jun s_saigaiteiki s_family",
+ hojin_retire:"h_yourou s_yourou h_mirai s_sovani h_mirai_v1 h_teiki h_nine h_fukushi s_tokuyo s_usd_yourou s_usd_tokuyo s_yourou_5yr s_sovani1 s_henka_s s_henka_y s_henkateiki s_choki_jun s_nel",
+ hojin_welfare:"h_fukushi h_group_3d h_long_disability h_yourou s_yourou s_tokuyo",
+ hojin_succession:"h_shushin h_mirai h_nine s_shushin s_usd s_choki_jun s_henkateiki s_ichiji"};
+ return CORPORATE_NEED_KEYS_V4010.filter(n=>map[n].split(" ").includes(p.id)||(!PRODUCT_MASTER.some(x=>x.id===p.id)&&(p.proposalNeeds||[]).includes(n))||((p.proposalNeeds||[]).includes(n)&&n!=="hojin_welfare"&&!["s_newexec","s_variable_s","s_variable_y","s_variable_t"].includes(p.id)));
+}
+function routeEditor59(routes){
+ el("routes59").innerHTML=CORPORATE_NEED_KEYS_V4010.map(n=>'<label style="display:block;padding:6px"><input type="checkbox" value="'+n+'" '+(routes.includes(n)?"checked":"")+'> '+esc(needLabels[n])+'</label>').join("");
+}
+function corporateLogic59(n){
+ const a=app.answers,risks=a.hojinRisks||[],focus=a.hojinFocus||"",settings=getProductSettings();
+ const lending=risks.includes("借入返済")||a.hojinConcerns?.includes("kariire")||(a.hojinLoan&&!["なし","未回答"].includes(a.hojinLoan));
+ const life=risks.some(x=>["介護","就労不能"].includes(x)),disease=risks.includes("三大疾病");
+ const whole=focus==="一生涯の保障"||n==="hojin_succession"||n==="hojin_retire";
+ let order={
+ hojin_death:lending?["s_teiki_d","h_saimu","s_lb_lr"]:["h_teiki","s_lb_t","s_nel"],
+ hojin_retire:["h_yourou","s_yourou","h_mirai","s_lb_s","s_tokuyo"],
+ hojin_succession:["h_shushin","s_shushin","s_lb_s"],
+ hojin_welfare:["h_fukushi","s_yourou","h_group_3d"]}[n];
+ if(focus==="運用による資金準備")order=["h_mirai","s_henka_s",...order];
+ if(focus==="解約返戻金"||focus==="保障と退職金の両立")order=["h_yourou","s_yourou","s_lb_s",...order];
+ if(focus==="一生涯の保障")order=["s_lb_s","h_shushin","s_shushin",...order];
+ if(disease||life)order=[life?(whole?"s_lb_ls":lending?"s_lb_lr":"s_lb_lt"):(whole?"s_lb_s":"s_lb_t"),n==="hojin_welfare"?"h_group_3d":"h_nine",life?"s_lb_lt":"s_lb_ls",...order];
+ const rank=p=>order.includes(p.id)?order.indexOf(p.id):100;
+ const all=getAllProducts(),seen=new Set(),blocked=new Set(all.filter(p=>settings[p.id]?.status==="stopped").map(p=>p.company+p.name));
+ const productDesc=[];
+ for(const p of all.filter(p=>corporateRoutes59(p).includes(n)&&!blocked.has(p.company+p.name)).sort((x,y)=>rank(x)-rank(y))){
+ const name=(p.company==="sony"?CONFIG.company2:p.company==="himawari"?CONFIG.company1:p.companyLabel)+"｜"+p.name;
+ if(seen.has(name))continue;seen.add(name);
+ const lb=p.id.startsWith("s_lb_");
+ productDesc.push({id:p.id,name,desc:(settings[p.id]?.status==="active"?"":"【取扱条件を要確認】")+(lb?"生前給付の支払条件、保障期間、給付後の契約の取扱いを設計書・約款で確認してください。"+(p.id==="s_lb_usd_ls"?"為替リスクと費用もご確認ください。":""):(p.note||p.name))});
+ }
+ const contractOptions=productDesc.flatMap(d=>d.id==="h_fukushi"&&d.name.includes("総合福祉団体定期保険")?[d.name,CONFIG.company1+"｜総合福祉団体定期保険（有配当）",CONFIG.company1+"｜総合福祉団体定期保険（無配当）"]:d.id==="s_teiki_p"&&d.name.includes("平準定期保険")?[d.name,CONFIG.company2+"｜平準定期保険（喫煙リスク区分型・無配当）"]:[d.name]);
+ return {product:needLabels[n],reason:[corporateAnswers59(),needLabels[n]+"の目的に沿って保障期間・給付条件・費用を確認します。"].filter(Boolean).join(" ／ "),productDesc,contractOptions:[...new Set(contractOptions)]};
+}
+function lbPanel59(list){
+ const lb=list.filter(d=>d.id?.startsWith("s_lb_"));
+ if(!lb.length)return "";
+ return '<section style="padding:12px;background:#eef6ff;border-radius:10px;margin:10px 0"><b>ソニー生命　リビング・ベネフィット20</b><div style="font-size:12px;margin:5px 0">商品詳細を開く（'+lb.length+'種類）　法人の取扱条件は個別に確認</div><div style="display:flex;gap:6px;flex-wrap:wrap">'+lb.map(d=>'<button type="button" class="btn btn-ghost btn-sm" data-lb="'+esc(d.id)+'" onclick="openProductDetailModal(this.dataset.lb)">'+esc(d.name.split("｜").pop().replace("リビング・ベネフィット20","").replace(/^（|）$/g,""))+'</button>').join("")+'</div></section>';
+}
 function productLogic(need) {
   need = needOfKey(need);
   const a = app.answers;
@@ -5086,15 +5171,16 @@ function productLogic(need) {
           `${c2}｜指定通貨建一時払終身保険（無告知型・米ドル建）`,
           "その他・別途メモ"
         ] };
-    return { product:`${c1}・${c2}｜死亡保障を比較`,
+    const plan59={ product:`${c1}・${c2}｜死亡保障を比較`,
       reason:"ご家族の生活費・教育費に加え、葬儀代・整理資金などの必要保障額を踏まえ、保障内容と保険料を比較説明しました",
       productDesc:[
         { name:`${c1}｜収入保障保険「じぶんと家族のお守り」`, desc:"【SOMPOひまわり生命・対面専用】万一の際に毎月一定額が保険期間満了まで支払われる収入保障型。無解約返戻金型就労不能保障特約（就労不能状態で毎月給付）や、無解約返戻金型メンタル疾患保障付七大疾病保障特約（2年または5年間受け取り）を付加できる設計があります。リスク区分は非喫煙者健康体・非喫煙者標準体・喫煙者標準体・標準体の4区分。" },
         { name:`${c1}｜終身保険「一生のお守り」`, desc:"【SOMPOひまわり生命・対面専用】低解約返戻金型終身保険。払込期間中の解約返戻金を70%に抑えることで保険料が割安。払込満了後は通常の終身保険と同水準に。葬儀費用・相続対策に。" },
         { name:`${c1}｜終身保険「新・誰でも終身」（無選択型）`, desc:"【SOMPOひまわり生命・対面専用】医師による診査や告知が不要。健康状態に不安がある方でも加入できる終身保険。保険料はやや高めだが一生涯の死亡保障に備えられます。契約から2年以内の死亡は既払込保険料相当額が死亡保障となります（災害死亡を除く）。" },
+        { name:`${c1}｜変額保険「将来のお守り V2（死亡保障型）」`, desc:"死亡保障を確保しながら特別勘定で運用する変額保険です。死亡保険金の最低保証は第1保険期間のみです。運用実績や費用により解約返戻金が払込保険料総額を下回ることがあります。" },
         { name:`${c2}｜有期払込終身保険（無配当）`, desc:"【ソニー生命・対面専用】円建ての終身保険。死亡・高度障害保障が一生涯続き、払込期間満了後も保障は継続します。葬儀代・整理資金、相続対策、老後の保障整理の候補として確認します。解約返戻金は運用実績で増減する商品ではありません。" },
         { name:`${c2}｜指定通貨建積立利率更改型一時払終身保険（無告知型・無配当）`, desc:"【ソニー生命・対面専用】円建・米ドル建から選択できる一時払終身保険。告知・診査不要で、死亡保険金の非課税枠活用や葬儀代・整理資金、相続対策の候補になります。外貨建の場合は為替リスク、解約時期による返戻金変動を説明します。" },
-        { name:`${c2}｜生前給付終身保険「リビング・ベネフィット（20）」※（20）は告知書番号`, desc:"【ソニー生命・対面専用】生活保障がつかない場合は、三大疾病（がん・急性心筋梗塞・脳卒中）と死亡・高度障害を一生涯保障。生前給付後は契約消滅となる点を説明します。" },
+        { name:`${c2}｜リビング・ベネフィット20（終身型）`, desc:"【ソニー生命・対面専用】生活保障がつかない場合は、三大疾病（がん・急性心筋梗塞・脳卒中）と死亡・高度障害を一生涯保障。生前給付後は契約消滅となる点を説明します。" },
         { name:`${c1}｜特定疾病保障保険（定期型／終身型）`, desc:"【SOMPOひまわり生命・対面専用】がん・急性心筋梗塞・脳卒中の所定状態と、死亡・高度障害に備える特定疾病保障。定期型に加え、5年ごと利差配当付特定疾病保障終身保険として一生涯の保障を確保する選択肢もあります。保障期間・保険料・配当の有無を比較して説明します。" },
         { name:`${c2}｜終身保険「バリアブルライフ（終身型）」`, desc:"【ソニー生命・対面専用】変額終身保険。保険料を株式・債券等で運用し、解約返戻金が運用実績によって変動しますが死亡保険金は最低保証あり。資産形成を兼ねた一生涯の保障が欲しい方に。" },
         { name:`${c2}｜定期保険「スーパー定期保険」`, desc:"【ソニー生命・対面専用】割安な保険料で大きな死亡保障を確保できる純粋な掛け捨て型。10・15・20年の定期や60・65・70歳満期等から選択可能。" },
@@ -5106,6 +5192,7 @@ function productLogic(need) {
         `${c1}｜じぶんと家族のお守り＋無解約返戻金型メンタル疾患保障付七大疾病保障特約`,
         `${c1}｜終身保険（一生のお守り）`,
         `${c1}｜終身保険（新・誰でも終身・無選択型）`,
+        `${c1}｜変額保険「将来のお守り V2（死亡保障型）」`,
         `${c2}｜有期払込終身保険（無配当）`,
         `${c2}｜指定通貨建積立利率更改型一時払終身保険（円建）`,
         `${c2}｜指定通貨建積立利率更改型一時払終身保険（米ドル建）`,
@@ -5117,6 +5204,14 @@ function productLogic(need) {
         `${c2}｜家族収入保険`,
         "その他・別途メモ"
       ] };
+    const context=[a.deathPurpose,a.deathPeriod,a.deathGoal,a.deathRisk].filter(v=>v&&v!=="未回答");
+    const preferred=a.deathGoal==="資産形成も希望する"&&a.deathRisk==="変動を理解したうえで検討したい"?/将来のお守り|バリアブルライフ/:
+      (a.deathPeriod==="一生涯（終身）"||["葬儀代・整理資金","相続・資産承継"].includes(a.deathPurpose)||a.deathGoal==="解約返戻金を重視する")?/一生のお守り|有期払込終身/:/収入保障|家族収入|スーパー定期/;
+    const rank=x=>preferred.test(x)?0:1;
+    plan59.productDesc.sort((a,b)=>rank(a.name)-rank(b.name));
+    plan59.contractOptions.sort((a,b)=>rank(a)-rank(b));
+    plan59.reason=(context.length?context.join(" ／ ")+"。":"")+"保障期間、必要額、保険料と解約時の受取額を確認します。";
+    return plan59;
   }
 
   if (need === "income")
@@ -5198,179 +5293,8 @@ function productLogic(need) {
         "その他・別途メモ"
       ] };
 
-  if (need === "corporate")
-    return { product:`${c1}・${c2}｜法人向け保険`,
-      reason:"法人・経営者のリスクへの備えとして、保障内容と保険料を比較説明しました",
-      productDesc:[
-        { name:`${c1}｜「ナインガード」（9つのリスク保障型）`, desc:"【SOMPOひまわり生命・対面専用・法人向け】経営者の9つのリスク（がん・急性心筋梗塞・脳卒中・糖尿病・高血圧性疾患・慢性腎不全・肝硬変＋就労不能と介護）による長期不在リスクに備える。解約返戻金なし。契約者は法人および個人事業主に限定。" },
-        { name:`${c1}｜「ナインガードプラス」（9つのリスク＋死亡保障）`, desc:"【SOMPOひまわり生命・対面専用・法人向け】ナインガードに万一の死亡保障を追加。経営者の不在リスクと死亡退職金の両方に備えられる。" },
-        { name:`${c1}｜定期保険（法人向け）`, desc:"【SOMPOひまわり生命・対面専用・法人向け】一定期間の大きな保障を確保。死亡退職金・事業保障資金の財源として活用できます。" },
-        { name:`${c1}｜養老保険（法人向け）`, desc:"【SOMPOひまわり生命・対面専用・法人向け】万一のときも満期のときも同額の保険金が受け取れます。退職金積立・福利厚生の財源として活用可能。" },
-        { name:`${c1}｜総合福祉団体定期保険（有配当・無配当）`, desc:"【SOMPOひまわり生命・対面専用・団体保険】1年更新。企業の死亡退職金・弔慰金の財源確保に活用でき、死亡・高度障害を保障します。健康経営優良法人認定または当社所定の認定基準を満たす場合、健康経営割引特約の対象。加入可能年齢は14歳6か月〜75歳6か月まで。" },
-        { name:`${c1}｜無配当団体３大疾病保険`, desc:"【SOMPOひまわり生命・対面専用・団体保険】1年更新。悪性新生物・急性心筋梗塞・脳卒中に備える団体保険。主契約の３大疾病保険金は10〜400万円、上皮内新生物等保険金は主契約の10%。健診レポート提出により健康な方が多いほど保険料が割引になる団体健康診断割引特約があります。契約年齢は14歳6か月〜70歳6か月以下。" },
-        { name:`${c1}｜長期障害保険`, desc:"【SOMPOひまわり生命・対面専用・法人のみ】突然のけが・所定の感染症をサポート。契約年齢15〜70歳、業務上外に関わらず一生涯保障。災害死亡・障害給付金（1〜3級）・災害入院（2日以上）に対応。疾病による死亡・入院保障はありません。" },
-        { name:`${c2}｜生前給付定期保険「リビング・ベネフィット（20）」※（20）は告知書番号（定期型）`, desc:"【ソニー生命・対面専用・法人向け】生活保障がつかない場合は、三大疾病（がん・急性心筋梗塞・脳卒中）と死亡・高度障害を保障。保険期間は10年から99歳まで選択可能です。" },
-        { name:`${c2}｜三大疾病収入保障保険（20）（無配当）`, desc:"【ソニー生命・対面専用・法人向け】経営者・役員等が三大疾病（がん・急性心筋梗塞・脳卒中）になられたとき、年金を支払い。年金支払期間は有期と確定の2種類から選択可能。" },
-        { name:`${c2}｜養老保険（法人向け）`, desc:"【ソニー生命・対面専用・法人向け】退職金の財源確保に有効。死亡保険金は死亡退職金・弔慰金に、満期保険金は定年退職金に、解約返戻金は生存退職金の財源に活用できます。" },
-        { name:`${c2}｜長期障害保険`, desc:"【ソニー生命・対面専用・法人のみ】突然のけが・所定の感染症をサポート。契約年齢15〜70歳、業務上外に関わらず一生涯保障。災害死亡・障害給付金（1〜3級）・災害入院（2日以上）に対応。疾病による死亡・入院保障はありません。" }
-      ],
-      contractOptions:[
-        `${c1}｜ナインガード（9つのリスク保障型）`,
-        `${c1}｜ナインガードプラス（9つのリスク＋死亡保障）`,
-        `${c1}｜定期保険（法人向け）`,
-        `${c1}｜養老保険（法人向け）`,
-        `${c1}｜総合福祉団体定期保険（有配当）`,
-        `${c1}｜総合福祉団体定期保険（無配当）`,
-        `${c1}｜無配当団体３大疾病保険`,
-        `${c1}｜長期障害保険`,
-        `${c2}｜生前給付定期保険（リビング・ベネフィット定期型）`,
-        `${c2}｜三大疾病収入保障保険（20）（無配当）`,
-        `${c2}｜養老保険（法人向け）`,
-        "その他・別途メモ"
-      ] };
-
-  // ── 法人事業保障（hojin_death）──────────────────────────────────
-  if (need === "hojin_death") {
-    const loan = app.answers.hojinLoan || "未回答";
-    const loanNote = loan !== "なし" && loan !== "未回答" ? `借入金（${loan}）への備えとして、返済予定に合わせた定期系商品を比較候補として確認します。` : "経営者・事業保障を目的とした定期系商品を比較候補として確認します。";
-    return {
-      product: `${c1}・${c2}｜法人事業保障`,
-      reason: loanNote,
-      productDesc: [
-        { name:`${c2}｜逓減定期保険（無配当）`,      desc:"【ソニー生命・対面専用】保険金額が逓減する定期保険。借入金残高に合わせた保障設計が可能。住宅ローン・設備投資ローンの対策に最適。" },
-        { name:`${c2}｜ニューエグゼクティブライフ（無配当）`, desc:"【ソニー生命・対面専用】大型保障に対応した法人・経営者向け定期保険。喫煙リスク区分型あり。事業保障・死亡退職金財源に活用。" },
-        { name:`${c2}｜ニューエグゼクティブライフ（喫煙リスク区分型・無配当）`, desc:"【ソニー生命・対面専用】喫煙状況等のリスク区分を踏まえて大型保障を設計する定期保険。法人の事業保障・死亡退職金財源に活用。" },
-        { name:`${c2}｜平準定期保険（各種・無配当）`, desc:"【ソニー生命・対面専用】平準・喫煙リスク区分型・無解約返戻金型・低解約返戻金型など複数ラインナップ。法人の事業保障に対応。" },
-        { name:`${c2}｜平準定期保険（喫煙リスク区分型・無配当）`, desc:"【ソニー生命・対面専用】喫煙状況等のリスク区分を反映した平準定期保険。経営者・役員の一定期間の死亡保障を確保。" },
-        { name:`${c2}｜無解約返戻金型平準定期保険（無配当）`, desc:"【ソニー生命・対面専用】解約返戻金なし・保険料割安。純粋な死亡保障に特化。法人の経費処理を目的とした保障確保に。" },
-        { name:`${c2}｜長期平準定期保険（無配当）`,   desc:"【ソニー生命・対面専用】超長期の死亡保障。法人の事業保障・退職金財源として、長期にわたる安定した保障を確保できる。" },
-        { name:`${c2}｜災害保障期間付平準定期保険（無配当）`, desc:"【ソニー生命・対面専用】一定期間は不慮の事故による死亡を重点保障し、その後は原因を問わず保障継続。事業継続対策向け。" },
-        { name:`${c2}｜無解約返戻金型収入保障保険（無配当）`, desc:"【ソニー生命・対面専用】死亡・高度障害または就業不能時に年金形式で保障。借入返済・固定費・経営者不在時の資金繰り対策に活用。" },
-        { name:`${c1}｜長期障害保険`, desc:"【SOMPOひまわり生命・対面専用・法人のみ】突然のけが・所定の感染症に備える法人向け商品。業務上外を問わず一生涯保障し、災害死亡・障害給付金（1〜3級）・災害入院（2日以上）に対応。疾病による死亡・入院保障はありません。" },
-        { name:`${c1}｜無配当団体３大疾病保険`, desc:"【SOMPOひまわり生命・対面専用・団体保険】悪性新生物・急性心筋梗塞・脳卒中に備える1年更新の団体保険。主契約10〜400万円、上皮内新生物等保険金は主契約の10%。団体健康診断割引特約の適用可否を確認します。" },
-        { name:`${c2}｜生前給付定期保険「リビング・ベネフィット20（定期型）」`, desc:"【ソニー生命・対面専用】三大疾病（がん・急性心筋梗塞・脳卒中）と死亡・高度障害を一定期間保障。生活保障を付加しない場合は生活保障機能を含みません。保険期間は10年から99歳まで選択可能です。" },
-        { name:`${c1}｜定期保険（法人向け）`,         desc:"【SOMPOひまわり生命・対面専用】一定期間の大きな保障を確保。死亡退職金・事業保障資金の財源として活用できます。" },
-        { name:`${c1}｜債務返済保障プラン（無配当無解約返戻金型収入保障保険）`, desc:"【SOMPOひまわり生命・対面専用・法人向け】借入金の返済期間中に経営者に万一があった場合、保険金で残債を一括返済。無解約返戻金型で割安。" },
-        { name:`${c1}｜ナインガードプラス（9つのリスク＋死亡保障）`, desc:"【SOMPOひまわり生命・対面専用・法人向け】経営者の9つのリスク（がん・急性心筋梗塞・脳卒中・糖尿病・高血圧性疾患・慢性腎不全・肝硬変＋就労不能と介護）と万一の死亡保障を合わせて備える。" }
-      ],
-      contractOptions: [
-        `${c2}｜逓減定期保険`,
-        `${c2}｜ニューエグゼクティブライフ`,
-        `${c2}｜ニューエグゼクティブライフ（喫煙リスク区分型）`,
-        `${c2}｜平準定期保険（各種）`,
-        `${c2}｜平準定期保険（喫煙リスク区分型）`,
-        `${c2}｜無解約返戻金型平準定期保険`,
-        `${c2}｜長期平準定期保険`,
-        `${c2}｜災害保障期間付平準定期保険`,
-        `${c2}｜無解約返戻金型収入保障保険`,
-        `${c2}｜生前給付定期保険（リビング・ベネフィット定期型）`,
-        `${c1}｜長期障害保険`,
-        `${c1}｜無配当団体３大疾病保険`,
-        `${c1}｜定期保険（法人向け）`,
-        `${c1}｜債務返済保障プラン（無解約返戻金型収入保障保険）`,
-        `${c1}｜ナインガードプラス`,
-        "その他・別途メモ"
-      ]
-    };
-  }
-
-  // ── 役員退職金準備（hojin_retire）───────────────────────────────
-  if (need === "hojin_retire") {
-    const retire = app.answers.hojinRetire || "";
-    const retireNote = retire === "準備済みだが不足"
-      ? "既存の退職金準備を補完する観点で、安定準備型・運用型・死亡退職金兼用型を分けて比較候補として確認します。"
-      : "退職金準備の開始を目的に、安定準備型・運用型・死亡退職金兼用型を分けて比較候補として確認します。";
-    return {
-      product: `${c1}・${c2}｜役員退職金準備・死亡退職金財源`,
-      reason: retireNote,
-      productDesc: [
-        { name:`${c1}｜養老保険（法人向け）`, desc:"【SOMPOひまわり生命・対面専用｜安定準備型】万一のときも満期のときも同額の保険金を受け取れる商品。役員退職金・福利厚生財源として検討しやすい一方、満期時期・保険料負担・税務処理は設計書と顧問税理士確認が必要。" },
-        { name:`${c2}｜養老保険（無配当）`, desc:"【ソニー生命・対面専用｜安定準備型】死亡保障と満期保険金を両立。死亡保険金は死亡退職金・弔慰金、満期保険金は定年退職金、生存退職時の解約返戻金は退職金財源として検討可能。" },
-        { name:`${c1}｜将来のお守り V2（死亡保障型）`, desc:"【SOMPOひまわり生命・対面専用｜運用型】特別勘定で運用しながら死亡保障を確保する変額保険。法人の役員退職金・死亡退職金財源の一部として検討可能。ただし、養老保険のように満期保険金が確定している商品ではなく、積立金・解約返戻金は運用実績により変動し、元本割れリスクがあります。" },
-        { name:`${c2}｜SOVANI 変額個人年金保険（無告知型・無配当）`, desc:"【ソニー生命・対面専用｜運用型】無告知で加入できる変額個人年金。役員退職金の受け皿・老後資金運用の候補として活用。積立金・解約返戻金は運用実績により変動し、元本割れリスク説明が必須。" },
-        { name:`${c1}｜将来のお守り V1（就労不能・介護保障型）※60歳以下`, desc:"【SOMPOひまわり生命・対面専用｜若年経営者向け保障兼用型】就労不能・介護・死亡保障と資産形成を組み合わせた変額保険。40〜50代経営者の長期不在リスクと将来資金準備を同時に考える場合の候補。契約年齢は20〜60歳のため、年齢確認が必要。" },
-        { name:`${c1}｜定期保険（法人向け）`, desc:"【SOMPOひまわり生命・対面専用｜死亡退職金・事業保障兼用型】一定期間の大きな保障を確保。役員の死亡退職金・弔慰金・事業保障資金の財源として活用できます。解約返戻金の有無・保険期間・税務処理は設計書で確認。" },
-        { name:`${c1}｜ナインガードプラス（9つのリスク＋死亡保障）`, desc:"【SOMPOひまわり生命・対面専用・法人向け｜経営者長期不在リスク兼用】9つのリスク（がん・急性心筋梗塞・脳卒中・糖尿病・高血圧性疾患・慢性腎不全・肝硬変＋就労不能と介護）に加え、死亡保障も備える商品。純粋な退職金積立ではなく、経営者の長期不在リスクと死亡退職金財源を兼ねる候補として比較。" },
-        { name:`${c1}｜総合福祉団体定期保険（有配当・無配当）`, desc:"【SOMPOひまわり生命・対面専用・団体保険｜死亡退職金・弔慰金財源】企業の死亡退職金・弔慰金の財源確保に活用できる1年更新の団体定期保険。死亡・高度障害を保障し、健康経営割引特約の対象となる場合があります。" },
-        { name:`${c2}｜特殊養老保険（無配当）`, desc:"【ソニー生命・対面専用｜安定準備型】死亡保険金が満期保険金より大きい養老保険。退職金準備に加えて、役員の死亡退職金を厚く準備したい場合の候補。" },
-        { name:`${c2}｜米ドル建養老保険（無配当）`, desc:"【ソニー生命・対面専用｜外貨建準備型】米ドル建の死亡保障と満期保険金。退職金財源の一部を外貨で準備する候補。為替リスク・円換算額の変動・為替手数料の説明が必要。" },
-        { name:`${c2}｜米ドル建特殊養老保険（無配当）`, desc:"【ソニー生命・対面専用｜外貨建保障重視型】米ドル建で死亡保険金が満期保険金より大きい養老保険。死亡退職金を厚くしながら外貨建で準備する候補。為替リスク説明必須。" },
-        { name:`${c2}｜5年ごと利差配当付養老保険`, desc:"【ソニー生命・対面専用｜安定準備型】5年ごとの利差配当付き養老保険。死亡保障と満期保険金に配当も期待できる退職金準備向け商品。" },
-        { name:`${c2}｜SOVANI 一時払変額個人年金保険（無告知型・無配当）`, desc:"【ソニー生命・対面専用｜一時払運用型】まとまった退職金・余裕資金を一時払で運用する候補。健康告知に不安がある役員にも検討しやすい。元本割れリスク説明必須。" },
-        { name:`${c2}｜変額保険（終身型・有期型）`, desc:"【ソニー生命・対面専用｜運用型】運用実績に応じて保険金・解約返戻金が変動。終身型は死亡保障重視、有期型は期間を定めた資産形成・保障目的で検討。退職金準備では運用リスクと保障目的を明確に説明。" },
-        { name:`${c2}｜変額保険（定期型）【法人専用】`, desc:"【ソニー生命・対面専用・法人専用｜死亡退職金・事業保障兼用型】運用実績で死亡・高度障害保険金が変動。事業保障・死亡退職金財源として検討可能。変額保険販売資格と元本割れリスク説明が必須。" },
-        { name:`${c2}｜長期平準定期保険（無配当）`, desc:"【ソニー生命・対面専用｜死亡保障・退職金財源兼用型】超長期保障で解約返戻金が高水準になる時期を退職金時期に合わせることで、事業保障と退職金財源を兼ねる設計が可能。税務処理は顧問税理士確認。" },
-        { name:`${c2}｜ニューエグゼクティブライフ（無配当）`, desc:"【ソニー生命・対面専用｜大型死亡保障型】大型保障に対応した法人・経営者向け定期保険。退職金積立というより、事業保障・死亡退職金・弔慰金財源として比較候補に入れます。" }
-      ],
-      contractOptions: [
-        `${c1}｜養老保険（法人向け）`,
-        `${c1}｜将来のお守り V2（死亡保障型）`,
-        `${c1}｜将来のお守り V1（就労不能・介護保障型）※60歳以下`,
-        `${c1}｜定期保険（法人向け）`,
-        `${c1}｜ナインガードプラス`,
-        `${c1}｜総合福祉団体定期保険（有配当）`,
-        `${c1}｜総合福祉団体定期保険（無配当）`,
-        `${c2}｜養老保険`,
-        `${c2}｜特殊養老保険`,
-        `${c2}｜米ドル建養老保険`,
-        `${c2}｜米ドル建特殊養老保険`,
-        `${c2}｜5年ごと利差配当付養老保険`,
-        `${c2}｜SOVANI 変額個人年金保険`,
-        `${c2}｜SOVANI 一時払変額個人年金保険`,
-        `${c2}｜変額保険（終身型）`,
-        `${c2}｜変額保険（有期型）`,
-        `${c2}｜変額保険（定期型）【法人専用】`,
-        `${c2}｜長期平準定期保険`,
-        `${c2}｜ニューエグゼクティブライフ`,
-        "その他・別途メモ"
-      ]
-    };
-  }
-
-  // ── 福利厚生・事業承継（hojin_welfare）──────────────────────────
-  if (need === "hojin_welfare") {
-    const successor = app.answers.hojinSuccessor || "";
-    const welfareNote = successor === "未定"
-      ? "後継者未定のため、相続・事業承継対策を視野に入れた保障・資金準備を比較候補として確認します。"
-      : "福利厚生・弔慰金制度・事業承継を目的とした商品を比較候補として確認します。";
-    return {
-      product: `${c1}・${c2}｜福利厚生・事業承継`,
-      reason: welfareNote,
-      productDesc: [
-        { name:`${c1}｜総合福祉団体定期保険（有配当・無配当）`, desc:"【SOMPOひまわり生命・対面専用・団体保険】1年更新。企業の死亡退職金・弔慰金の財源確保に活用し、死亡・高度障害を保障します。健康経営優良法人認定または当社所定の認定基準を満たす場合は健康経営割引特約の対象。加入可能年齢は14歳6か月〜75歳6か月まで。" },
-        { name:`${c1}｜無配当団体３大疾病保険`, desc:"【SOMPOひまわり生命・対面専用・団体保険】悪性新生物・急性心筋梗塞・脳卒中に備える1年更新の団体保険。３大疾病保険金10〜400万円、上皮内新生物等保険金は主契約の10%。健診レポート提出による団体健康診断割引特約があります。" },
-        { name:`${c1}｜長期障害保険`, desc:"【SOMPOひまわり生命・対面専用・法人のみ】突然のけが・所定の感染症をサポートし、業務上外に関わらず一生涯保障。災害死亡・障害給付金（1〜3級）・災害入院（2日以上）に対応。疾病による死亡・入院保障はありません。" },
-        { name:`${c1}｜養老保険（法人向け）`, desc:"【SOMPOひまわり生命・対面専用｜福利厚生・退職金財源】死亡時・満期時に同額の保険金。従業員福利厚生、役員退職金、生存退職金・弔慰金制度の候補。税務取扱いは顧問税理士確認。" },
-        { name:`${c2}｜養老保険（無配当）`, desc:"【ソニー生命・対面専用｜福利厚生・退職金財源】福利厚生制度（生存退職金・弔慰金）の財源として活用。ハーフタックスプラン等の税務取扱いはパンフレット・顧問税理士確認。" },
-        { name:`${c1}｜ナインガード・ナインガードプラス`, desc:"【SOMPOひまわり生命・対面専用・法人専用｜経営者保障・BCP】経営者の9つのリスク（がん・急性心筋梗塞・脳卒中・糖尿病・高血圧性疾患・慢性腎不全・肝硬変＋就労不能と介護）による長期不在リスクに備える。プラスは死亡保障もあり、死亡退職金・事業継続資金にも活用可能。" },
-        { name:`${c1}｜一生のお守り（低解約返戻金型終身保険）`, desc:"【SOMPOひまわり生命・対面専用｜事業承継・相続対策】一生涯の死亡保障と解約返戻金を活用。法人の役員保障・相続対策・自社株買取資金などの候補。払込期間中の解約返戻金低減に注意。" },
-        { name:`${c1}｜将来のお守り V2（死亡保障型）`, desc:"【SOMPOひまわり生命・対面専用｜運用型承継資金候補】死亡保障と変額運用を組み合わせ、役員退職金・死亡退職金・将来資金の一部として検討可能。元本割れリスク・適合性確認・法人税務確認が必要。" },
-        { name:`${c2}｜特殊養老保険（無配当）`, desc:"【ソニー生命・対面専用】死亡保障を厚くした養老保険。福利厚生制度・弔慰金・役員退職金財源として検討可能。" },
-        { name:`${c2}｜長期平準定期保険（無配当）`, desc:"【ソニー生命・対面専用】事業承継時の株式買取資金・相続税納税資金・役員退職金財源として活用。長期保障と解約返戻金の組み合わせ。" },
-        { name:`${c2}｜有期払込終身保険（無配当）`, desc:"【ソニー生命・対面専用】払込完了後も一生涯の死亡保障。相続対策・次世代への資産承継に活用。" },
-        { name:`${c2}｜米ドル建終身保険（無配当）`, desc:"【ソニー生命・対面専用】米ドル建で一生涯の死亡保障。外貨建で相続財産の形成・承継に活用。為替リスク説明必須。" },
-        { name:`${c2}｜変額保険（定期型）【法人専用】`, desc:"【ソニー生命・対面専用・法人専用】事業保障・死亡退職金財源として検討できる変額定期。死亡・高度障害保険金が運用実績で変動するため、リスク説明が必要。" }
-      ],
-      contractOptions: [
-        `${c1}｜総合福祉団体定期保険（有配当）`,
-        `${c1}｜総合福祉団体定期保険（無配当）`,
-        `${c1}｜無配当団体３大疾病保険`,
-        `${c1}｜長期障害保険`,
-        `${c1}｜養老保険（法人向け）`,
-        `${c1}｜ナインガード`,
-        `${c1}｜ナインガードプラス`,
-        `${c1}｜一生のお守り`,
-        `${c1}｜将来のお守り V2（死亡保障型）`,
-        `${c2}｜養老保険（福利厚生活用）`,
-        `${c2}｜特殊養老保険（福利厚生活用）`,
-        `${c2}｜長期平準定期保険`,
-        `${c2}｜有期払込終身保険`,
-        `${c2}｜米ドル建終身保険`,
-        `${c2}｜変額保険（定期型）【法人専用】`,
-        "その他・別途メモ"
-      ]
-    };
-  }
+  if(need==="corporate")return corporateLogic59("hojin_death");
+  if(CORPORATE_NEED_KEYS_V4010.includes(need))return corporateLogic59(need);
 
   return { product:"", reason:"", contractOptions:[], productDesc:[] };
 }
@@ -5411,7 +5335,7 @@ function getDeathProductOptionsForExtraContract() {
   try {
     const settings = (typeof getProductSettings === "function") ? getProductSettings() : {};
     return getAllProducts()
-      .filter(p => p && p.category === "death")
+      .filter(p => p && (p.category === "death" || p.id === "h_mirai"))
       .filter(p => (settings[p.id]?.status || "check") !== "stopped")
       .map(p => p.name)
       .filter(Boolean)
@@ -5435,7 +5359,7 @@ function setDeathExtraProductChoice(idx, value) {
 }
 function addDeathExtraContract() {
   const list = ensureDeathExtraContracts();
-  list.push({ product:"", productMode:"select", purpose:"", currency:"円建て", insuranceAmount:"", premium:"", status:"成約", memo:"" });
+  list.push({ product:"", productMode:"select", purpose:"", currency:"円建て", insuranceAmount:"", premium:"", status:"未提案", memo:"" });
   renderRecommendations();
   autoSave();
 }
@@ -5451,6 +5375,7 @@ function updateDeathExtraContract(idx, key, value) {
   const list = ensureDeathExtraContracts();
   if (!list[idx]) return;
   list[idx][key] = value;
+  if(key==="status")syncElderlyCompanionCardVisibility(false);
   autoSave();
 }
 function renderDeathExtraProductSelector(idx, x) {
@@ -5474,7 +5399,7 @@ function renderDeathExtraContracts(need, r) {
   const list = Array.isArray(r.extraContracts) ? r.extraContracts : [];
   const purposeOpts = ["葬儀代・整理資金","遺族生活費","教育費","相続・資産承継","その他"];
   const currencyOpts = ["円建て","米ドル建て","外貨建て","変額","その他"];
-  const statusOpts = ["成約","申込意向あり・次回手続き","設計書持ち帰り","家族に相談","今回は見送り"];
+  const statusOpts = ["未提案","成約","申込意向あり・次回手続き","設計書持ち帰り","家族に相談","今回は見送り"];
   return `<div style="background:#f8fafc;border:1.5px dashed #94a3b8;border-radius:10px;padding:12px 14px;margin:12px 0">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
       <div style="font-size:13px;font-weight:700;color:#1f2937">➕ 死亡保障の追加契約（円建て・ドル建て等）</div>
@@ -5501,22 +5426,25 @@ function renderDeathExtraContracts(need, r) {
       </div>`).join("")}
   </div>`;
 }
+function printableExtras59(){
+ const r=app.recommendations?.death;
+ if(!app.needs?.includes("death")||r?._carried)return [];
+ return (r?.extraContracts||[]).filter(x=>x.product?.trim()&&isValidCurrentContract(app,app.customer,x.status));
+}
 function buildDeathExtraRowsHtml(contractedNeedsDoc) {
   const r = app.recommendations?.death || {};
   const list = Array.isArray(r.extraContracts) ? r.extraContracts : [];
   const validStatuses = ["成約","申込意向あり・次回手続き"];
-  if (!contractedNeedsDoc.includes("death")) return "";
-  return list.filter(x=>validStatuses.includes(x.status)).map((x,idx)=>{
+  return printableExtras59().map((x,idx)=>{
     const details = [x.product, x.purpose ? "目的："+x.purpose : "", x.currency ? "通貨・タイプ："+x.currency : "", x.insuranceAmount ? "保険金額："+x.insuranceAmount : "", x.premium ? "保険料："+x.premium : "", x.memo].filter(Boolean).join(" ／ ");
-    return `<tr><td>死亡保障 追加${idx+1}</td><td style="color:#065f46;font-weight:700">${esc(x.status)}</td><td style="font-size:12px;line-height:1.55">${esc(details||"－")}</td></tr>`;
+    return `<tr><td>死亡保障 追加${idx+1}<br><small>被保険者：${esc(insuredNameOfRec(r)||"未確認")}</small></td><td style="color:#065f46;font-weight:700">${esc(x.status)}</td><td style="font-size:12px;line-height:1.55">${esc(details||"－")}</td></tr>`;
   }).join("");
 }
 function buildDeathExtraDetailHtml(contractedNeedsDoc) {
   const r = app.recommendations?.death || {};
   const list = Array.isArray(r.extraContracts) ? r.extraContracts : [];
   const validStatuses = ["成約","申込意向あり・次回手続き"];
-  if (!contractedNeedsDoc.includes("death")) return "";
-  return list.filter(x=>validStatuses.includes(x.status)).map((x,idx)=>{
+  return printableExtras59().map((x,idx)=>{
     const parts = [x.product ? `商品：${x.product}` : "商品未記入", x.purpose ? `目的：${x.purpose}` : "", x.currency ? `通貨・タイプ：${x.currency}` : "", x.insuranceAmount ? `保険金額：${x.insuranceAmount}` : "", x.premium ? `保険料：${x.premium}` : "", x.memo ? `補足：${x.memo}` : ""].filter(Boolean).join("　");
     return `<p><b>死亡保障 追加${idx+1}：</b>${esc(parts)}</p>`;
   }).join("");
@@ -5636,12 +5564,13 @@ function isValidCurrentContract(session, customer, status) {
 // 自動保存：明示的な「保存」ボタンなしでも常に最新状態をlocalStorageへ
 function autoSave() {
   if (!app.customer?.id) return;
+  if(!guardRevision59())return false;
   try { checkIntentReview(); } catch (e) {}
   syncNextMeetingToCustomerFromInputs();
   if (!app._historyId) app._historyId = "h_" + Date.now();
   const state = collectState();
   state._historyId = app._historyId;
-  saveToHistory(app.customer.id, state);
+  if(saveToHistory(app.customer.id,state)===false)return;
   safeSaveLocalStorage(INTERVIEW_KEY, JSON.stringify(state));
 }
 
@@ -5774,13 +5703,8 @@ function renderRecommendations() {
   }
   // v40.27: 高齢×初回でも、満69歳以下の同席者要件を満たす場合は成約を保持する。
   // 条件未達のまま保存・印刷することは requireAgentConfirm 側で止めるため、ここではステータスを自動で消さない。
-  // 70歳以上の顧客に対してV1商品の警告バナーを表示
-  const customerAge = Number(app.customer?.age || 0);
-  const v1Warning = el("v1AgeWarning");
-  if (v1Warning) {
-    const hasV1 = needs.some(n => ["income","care","asset","retirement","hojin_retire"].includes(n));
-    v1Warning.classList.toggle("hidden", !(customerAge >= 61 && hasV1));
-  }
+  // 被保険者ごとに年齢を確認
+  if(el("v1AgeWarning"))el("v1AgeWarning").classList.add("hidden");
 
   el("recommendations").innerHTML = '<div id="insuredResultMatrix"></div>' + recKeys().map(key => {
     const need = needOfKey(key);
@@ -5790,7 +5714,16 @@ function renderRecommendations() {
     const r = savedR
       ? { productDesc: logicR.productDesc, contractOptions: logicR.contractOptions, ...savedR }
       : { ...logicR, status: "未提案" };
-    // renderのたびにapp.recommendationsを最新に保つ
+    r.productDesc=logicR.productDesc||[];
+    r.contractOptions=[...(logicR.contractOptions||[])];
+    if(need.startsWith("hojin_")){r.product=logicR.product;if(!savedR?.reason)r.reason=logicR.reason;}
+    if(need==="death"){
+      const settings=getProductSettings();
+      const ok=s=>!(s.includes("将来のお守り V2")&&settings.h_mirai?.status==="stopped")&&!(s.includes("有期払込終身保険")&&settings.s_shushin?.status==="stopped");
+      r.productDesc=r.productDesc.filter(d=>ok(d.name));r.contractOptions=r.contractOptions.filter(ok);
+    }
+    const previous=r.contract||r._contractSel;
+    const unavailable59=previous&&!r.contractOptions.includes(previous);
     app.recommendations[key] = r;
     if (age >= 70 && mStatus === "初回面談" && r.status === "成約" && !hasValidElderlyCompanion({ elderlyCompanion: app.elderlyCompanion || {} })) {
       r.status = "未提案";
@@ -5830,6 +5763,7 @@ function renderRecommendations() {
         </select>`}
         ${insuredOpts.length===0?'<div style="font-size:11px;color:#92400e;margin-top:4px">顧客登録画面で被保険者を登録すると選択できます。</div>':''}
       </div>
+      ${(()=>{const age=calculateAgeFromBirth(insuredOpts.find(x=>x.id===insuredSelected)?.birth);return age!=null&&r.productDesc?.some(x=>/将来のお守り/.test(x.name))&&(age>60||age<20)?'<div class="note-box info">被保険者 '+age+'歳　将来のお守り '+(age>70?'V1・V2':'V1')+' は登録年齢範囲外です。設計書をご確認ください。</div>':""})()}
       <div class="rec-product">📦 比較・確認商品：${esc(r.product)}${insuredSelected?`<br>👤 被保険者：${esc(insuredOpts.find(x=>x.id===insuredSelected)?.name||'')}`:''}</div>
       <div class="rec-reason">💬 比較・確認ポイント：${esc(customerDecisionSafeTextV1(r.reason))}</div>
       ${need === "cancer" ? `
@@ -5904,8 +5838,8 @@ function renderRecommendations() {
           } else if (need === "hojin_retire") {
             priority = (retire === "未検討" || retire === "検討中" || retire === "準備済みだが不足") ? "高" :
                        concerns.includes("taishokukin") ? "高" : "中";
-          } else if (need === "hojin_welfare") {
-            priority = (successor === "未定") ? "中" :
+          } else if (need === "hojin_welfare" || need==="hojin_succession") {
+            priority = (need==="hojin_succession" && concerns.some(v=>["shokei","souzoku"].includes(v))) ? "高" : (successor === "未定") ? "中" :
                        (concerns.includes("fukuri") || concerns.includes("souzoku") || concerns.includes("shokei")) ? "中" : "低";
           }
           const pColor = priority === "高" ? "#dc2626" : priority === "中" ? "#d97706" : "#6b7280";
@@ -5933,11 +5867,9 @@ function renderRecommendations() {
             compareView = "満期保険金・死亡保険金の設計、解約返戻金の推移、運用リスクの有無、死亡退職金・弔慰金財源としての適合性、税務上の扱い";
             caution     = "養老保険・定期保険・変額商品の税務取り扱い（資産計上・損金算入・役員報酬との関係）は顧問税理士にご確認ください。変額商品は元本割れリスク・運用方針・費用・適合性確認を必ず説明してください。";
           } else if (need === "hojin_welfare") {
-            recReason   = successor === "未定"
-              ? "後継者が未定のため、相続・事業承継対策を視野に入れ、終身系・団体定期を比較対象として確認します。"
-              : "福利厚生制度（弔慰金・生存退職金）の整備を目的に、団体定期・養老保険系・終身保険系を比較候補として確認します。";
-            compareView = "対象者（全従業員・役員のみ）、保険料負担、解約返戻金の活用方法、相続財産としての位置付け";
-            caution     = "福利厚生目的の場合、全従業員への普遍的加入など要件確認が必要です。外貨建商品は為替リスクの説明義務があります。詳細はパンフレット・約款と顧問税理士にご確認ください。";
+            recReason="従業員の保障と福利厚生制度を確認します。";compareView="対象者・加入範囲・給付条件・保険料負担";caution="団体の加入要件や就業規則との整合を確認してください。";
+          } else if (need==="hojin_succession") {
+            recReason="承継時に必要な資金と保障期間を確認します。";compareView="自社株の買取資金・後継者・受取人・必要時期";caution="契約形態、受取人、資金の帰属を確認してください。";
           }
           complianceBlock = `
             <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:12px 14px;margin:8px 0 10px;font-size:12px;line-height:1.8">
@@ -5954,7 +5886,7 @@ function renderRecommendations() {
         const rawList = (r.productDesc||productLogic(need).productDesc||[]).filter(d => {
           const settings = getProductSettings();
           const allP = getAllProducts();
-          const matched = allP.find(p => d.name && d.name.includes(p.name));
+          const matched = d.id ? allP.find(p=>p.id===d.id) : allP.find(p => d.name && d.name.includes(p.name));
           if (matched) {
             const s = settings[matched.id]?.status || "check";
             if (s === "stopped") return false;
@@ -6020,7 +5952,7 @@ function renderRecommendations() {
               ${restList.map((d,di) => renderCard(d, TOP_N + di, true)).join("")}
             </details>` : "";
 
-        return priorityBadge + complianceBlock + topHtml + restHtml;
+        return priorityBadge + complianceBlock + (isHojin?lbPanel59(rawList):"") + topHtml + restHtml;
       })()}
       <div class="field">
         <label>結果</label>
@@ -6039,7 +5971,8 @@ function renderRecommendations() {
         <label>✅ 成約した商品・プラン</label>
         <select id="contract_${key}" data-need="${esc(key)}" onchange="app.recommendations[this.dataset.need].contract=this.value;app.recommendations[this.dataset.need]._contractSel=this.value;const bx=document.getElementById('suitabilityBox_'+this.dataset.need);if(bx)bx.style.display=shouldShowSuitability(this.dataset.need)?'':'none';autoSave()">
           <option value="">-- 選択してください --</option>
-          ${contractOpts.map(o => `<option ${(r.contract||r._contractSel||"")=== o?"selected":""}>${esc(o)}</option>`).join("")}
+          ${unavailable59?'<option disabled selected value="'+esc(previous)+'">以前の記録（要確認） '+esc(previous)+'</option>':""}
+          ${contractOpts.map(o => `<option ${(r.contract||r._contractSel||"")=== o?"selected":""} value="${esc(o)}">${esc(o)}</option>`).join("")}
         </select>
       </div>
       <!-- 成約・申込意向時：保険料入力 -->
@@ -6116,6 +6049,7 @@ function renderRecommendations() {
       <div class="field" style="background:var(--surface2);border:1px solid var(--border-light);border-radius:8px;padding:10px 12px">
         <label>比較した商品・ポイント</label>
         <div style="font-size:11px;color:var(--text-mid);margin:4px 0">候補を押すと入力欄に入ります。実際に比較した内容を残してください。</div>
+        ${need.startsWith("hojin_")?'<select data-need="'+esc(key)+'" onchange="addCompared59(this)" style="margin-bottom:8px"><option value="">実際に比較した商品を追加（複数可）</option>'+r.productDesc.map(d=>'<option>'+esc(d.name)+'</option>').join("")+'</select>':""}
         <div style="display:flex;gap:5px;flex-wrap:wrap;margin:4px 0 8px">
           ${need === "medical" ? `<button type="button" class="chip-btn" onclick="setComparePreset('${esc(key)}','targets','ひまわり生命（医療保険）')">ひまわり単体</button>` : `<button type="button" class="chip-btn" onclick="setComparePreset('${esc(key)}','targets','ひまわり生命・ソニー生命')">ひまわり＋ソニー</button><button type="button" class="chip-btn" onclick="setComparePreset('${esc(key)}','targets','ソニー生命・既契約')">ソニー＋既契約</button>`}
           <button type="button" class="chip-btn" onclick="setComparePreset('${esc(key)}','targets','ひまわり生命・既契約')">ひまわり＋既契約</button>
@@ -6178,7 +6112,7 @@ function collectState() {
     interviewDate: app._interviewDate,
     documentCreatedDate: app._documentCreatedDate,
     elderlyCompanion: getElderlyCompanionInfo(),
-    queueIds: app.queue.map(q => q.id), index: app.index, recommendations: app.recommendations,    _carriedContracts: app._carriedContracts || [],   // ← 引き継ぎ成約を保存
+    queueIds: app.queue.map(q => q.id), index: app.index, recommendations: Object.fromEntries(Object.entries(app.recommendations||{}).map(([k,{productDesc,contractOptions,...data}])=>[k,data])),    _carriedContracts: app._carriedContracts || [],   // ← 引き継ぎ成約を保存
     intentMemo: val("intentMemo"), participants: val("participants"), intentPolished: val("intentPolished"), intentPolishedProposal: app._intentPolishedProposal || "", intentProposalBasisHash: app._intentProposalBasisHash || "", intentPolishedHistory: app._intentPolishedHistory || [], intentBasisHash: app._intentBasisHash || "",
     closingType: app._closingType || "",
     importantMemo: val("importantMemo"), importantPolished: val("importantPolished"),
@@ -6213,20 +6147,21 @@ function collectState() {
     })(),
     // 意向確認書を後日手修正した場合の保存内容。
     // 署名画像はHTML内に残るため、会社へ戻って本文だけ直してもサイン欄を維持できる。
-    printHtmlEdited: app._printHtmlEdited || ""
+    printHtmlEdited: app._printHtmlEdited || "", revisionOf59:app._revisionOf59||"", basis59:app._basis59||""
   };
 }
 
 function saveInterview() {
   syncNextMeetingToCustomerFromInputs();
+  if(!guardRevision59())return false;
   // フォームの保存前に面談IDを確定し、意向推移も同じ面談へ保存する。
   if (!app._historyId) app._historyId = "h_" + Date.now();
   const state = collectState();
   state._historyId = app._historyId;
   // 履歴配列に保存
-  if (app.customer?.id) saveToHistory(app.customer.id, state);
+  if(app.customer?.id && saveToHistory(app.customer.id,state)===false)return false;
   // 後方互換としてグローバルにも保存
-  safeSaveLocalStorage(INTERVIEW_KEY, JSON.stringify(state));
+  if(!safeSaveLocalStorage(INTERVIEW_KEY, JSON.stringify(state)))return false;
   renderCustomerList();
   renderDashboard();
   setStatus("💾 面談内容を保存しました。");
@@ -6277,29 +6212,7 @@ function buildCleanDistributionHtml() {
   // 既存のクリーン初期化スクリプトが残っていると、古いCLEAN_KEYで初期化がスキップされるため除去してから入れ直す。
   html = html.replace(/<script>\s*\/\/ クリーン配布版：[^<]*localStorage[^<]*[\s\S]*?\}\)\(\);\s*<\/script>\s*/g, "");
 
-  const cleanId = "v" + (typeof APP_VERSION !== "undefined" ? APP_VERSION.replace(/\./g, "_") : "unknown") + "_" + Date.now();
-  const cleanBootScript = `<script>
-// クリーン配布版：この配布ファイルを初めて開いた時だけ、面談ナビ関連の保存データを削除します。
-// 旧クリーン版の初期化キーが残っていても、このファイル専用キーで必ず初回初期化します。
-(function(){
-  var CLEAN_ID = "${cleanId}";
-  var CLEAN_KEY = "ins_nav_clean_distribution_" + CLEAN_ID + "_done";
-  try {
-    if (localStorage.getItem(CLEAN_KEY) === "1") return;
-    var prefixes = ["ins_nav_", "mendan_", "menda_navi_"];
-    var remove = [];
-    for (var i = 0; i < localStorage.length; i++) {
-      var k = localStorage.key(i);
-      if (k && prefixes.some(function(prefix){ return k.indexOf(prefix) === 0; })) remove.push(k);
-    }
-    remove.forEach(function(k){ localStorage.removeItem(k); });
-    localStorage.setItem(CLEAN_KEY, "1");
-  } catch(e) {
-    console.warn("クリーン配布版の初期化に失敗しました。", e);
-  }
-})();
-<\/script>`;
-  html = html.replace("</head>", cleanBootScript + "\n</head>");
+
   return html;
 }
 
@@ -6583,6 +6496,7 @@ function loadInterview() {
   app._savedSigns = { customer: s.signs?.customer || "", agent: s.signs?.agent || "" };
   app._savedChecks = { ...(s.checks || {}) };
   app._printHtmlEdited = s.printHtmlEdited || "";
+  app._basis59=s.basis59||(s.printHtmlEdited||s.signs?.customer||s.signs?.agent?basis59(s):"");app._revisionOf59=s.revisionOf59||"";
   if (app._printHtmlEdited && el("printArea")) {
     el("printArea").innerHTML = app._printHtmlEdited;
   }
@@ -6775,7 +6689,7 @@ function intentBasisHash() {
   Object.keys(app.recommendations || {}).sort().forEach(k => {
     const r = app.recommendations[k] || {};
     const o = {};
-    Object.keys(r).sort().forEach(f => { if (f[0] !== "_") o[f] = r[f]; });
+    Object.keys(r).sort().forEach(f => { if (f[0] !== "_"&&!["productDesc","contractOptions"].includes(f)) o[f] = r[f]; });
     recs[k] = o;
   });
   return JSON.stringify({ needs: (app.needs || []).slice().sort(), answers: app.answers || {}, insureds: app.customer?.insureds || [], recs });
@@ -6964,6 +6878,13 @@ function dedupeSentencesV31(text) {
   return uniqueV31(parts).join("。") + (parts.length ? "。" : "");
 }
 
+function addCompared59(sel){
+ const key=sel.dataset.need, r=app.recommendations[key], field=el("compareTargets_"+key);
+ if(!sel.value||!field||!r)return;
+ const choices=field.value.split(" ／ ").map(x=>x.trim()).filter(Boolean);
+ field.value=r.compareTargets=[...new Set([...choices,sel.value])].join(" ／ ");
+ sel.value="";autoSave();
+}
 function insertCompareTarget(need, selectEl) {
   const val = selectEl?.value || "";
   if (!val) return;
@@ -7302,7 +7223,9 @@ function signatureData(id) {
 function restoreSignature(id, data) {
   if (!data || !el(id)) return;
   const canvas = el(id), ctx = canvas.getContext("2d"), img = new Image();
+  const version=canvas._restore59=(canvas._restore59||0)+1;
   img.onload = () => {
+    if(canvas._restore59!==version)return;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
     SIGN_CANVAS_STATE[id] = { ...(SIGN_CANVAS_STATE[id] || {}), hasInk: true };
@@ -7312,6 +7235,7 @@ function restoreSignature(id, data) {
 // initCanvas は setupSignatureCanvas に統合済み（旧実装削除）
 function clearCanvas(id) {
   const c = el(id); if (!c) return;
+  c._restore59=(c._restore59||0)+1;
   const ctx = c.getContext("2d");
   ctx.clearRect(0, 0, c.width, c.height);
   SIGN_CANVAS_STATE[id] = { ...(SIGN_CANVAS_STATE[id] || {}), hasInk: false, drawing: false };
@@ -7330,7 +7254,7 @@ const yn = id => {
 
 
 function getCurrentContractedRecommendationsForDoc() {
-  const sess = { customer: app.customer };
+  const sess=app;
   return recKeys().map(need => {
     const r = app.recommendations?.[need];
     if (!r || r._carried) return null;
@@ -7472,7 +7396,7 @@ function generateDocument(overrideSigns, overrideChecks) {
         : null,
       app.answers.hojinLoan && app.answers.hojinLoan !== "なし" ? "借入金：" + app.answers.hojinLoan : null,
       app.answers.hojinRetire ? "退職金：" + app.answers.hojinRetire : null,
-      app.answers.hojinSuccessor ? "後継者：" + app.answers.hojinSuccessor : null
+      app.answers.hojinSuccessor ? "後継者：" + app.answers.hojinSuccessor : null, corporateAnswers59() || null
     ].filter(Boolean).join("　");
     if (!concernLabels && app.needs && app.needs.length) {
       concernLabels = app.needs.map(n => needLabels[n] || n).join("、") + "に関する法人相談";
@@ -7544,6 +7468,7 @@ function generateDocument(overrideSigns, overrideChecks) {
         </tr>`;
       }).join("")
     : `<tr><td colspan="3" style="color:#6b7280;text-align:center">今回成約・申込意向の保障はありません</td></tr>`;
+  if(!contractedNeeds_doc.length&&printableExtras59().length)rows="";
   rows += buildDeathExtraRowsHtml(contractedNeeds_doc);
 
   // 3-2章：次回再提案・見送りは「面談記録」として別表（意向確認書の本体ではない）
@@ -7581,13 +7506,14 @@ function generateDocument(overrideSigns, overrideChecks) {
         return `<p><b>${esc(needLabels[need])}：</b>${esc(decisionSummary)}<br>　${productDisplay}　結果：<b style="color:#065f46">${esc(status)}</b>${compareDisplay}${memoDisplay}${suitDisplay}</p>`;
       }).join("")
     : "<p>今回成約・申込意向の保障はありません。</p>";
+  if(!contractedNeeds_doc.length&&printableExtras59().length)detail="";
   detail += buildDeathExtraDetailHtml(contractedNeeds_doc);
 
   const elderlyCompanionInfo = app.elderlyCompanion || {};
-  const hasElderlyCompanionRecord = isElderlyFirstCustomerContext() && hasValidElderlyCompanion({ elderlyCompanion: elderlyCompanionInfo }) && contractedNeeds_doc.length > 0;
+  const hasElderlyCompanionRecord = isElderlyFirstCustomerContext() && hasValidElderlyCompanion({ elderlyCompanion: elderlyCompanionInfo }) && (contractedNeeds_doc.length > 0 || printableExtras59().length>0);
   const elderlyCompanionSection = hasElderlyCompanionRecord ? buildElderlyCompanionRecordHtml(elderlyCompanionInfo) : "";
   const isFirstForDoc = (c.meetingStatus || "") === "初回面談";
-  const hasContractForDoc = contractedNeeds_doc.length > 0;
+  const hasContractForDoc = (contractedNeeds_doc.length > 0 || printableExtras59().length>0);
   const elderlyRow = Number(c.age) >= 70 && hasContractForDoc ? (hasElderlyCompanionRecord
     ? `<tr><td>⑥【高齢対応】満69歳以下のご家族等が同席し、説明内容および申込意向を確認した</td><td>✓ 確認済み（${esc(elderlyCompanionInfo.name||"")} 様・満${esc(elderlyCompanionInfo.age ?? calculateAgeFromBirth(elderlyCompanionInfo.birth))}歳）</td></tr>`
     : (!isFirstForDoc ? `<tr><td>⑥【高齢対応】複数回面談を実施し、前回説明内容と本日の申込意向を確認した</td><td>${_yn("checkElderly")}</td></tr>` : "")) : "";
@@ -7854,7 +7780,8 @@ function savePrintDocumentEdit() {
   const area = el("printArea");
   if (!area) return;
   setPrintEditMode(false);
-  app._printHtmlEdited = area.innerHTML;
+  if(!guardRevision59()||!area.innerHTML.trim())return;
+  app._printHtmlEdited=area.innerHTML;app._basis59=basis59();
   saveInterview();
   setStatus("💾 修正済みの意向確認書を保存しました。署名欄はそのまま保持されています。");
 }
@@ -7864,6 +7791,7 @@ function clearPrintDocumentEdit() {
     setStatus("破棄する編集保存はありません。", "warn");
     return;
   }
+  if(!requireAgentConfirm("再生成"))return;
   if (!confirm("保存済みの手修正内容を破棄して、現在の入力内容から意向確認書を作り直します。よろしいですか？")) return;
   if (typeof intentNavValidate === "function" && !intentNavValidate()) return;
   app._printHtmlEdited = "";
@@ -8138,7 +8066,7 @@ function inferFactsV31(rawMemo) {
     ["medicalPriority", answers.medicalPriority],
     ["deathPurpose", answers.deathPurpose],
     ["deathFuneralNeed", answers.deathFuneralNeed],
-    ["deathPeriod", answers.deathPeriod],
+    ["deathPeriod", answers.deathPeriod],["deathGoal",answers.deathGoal],["deathRisk",answers.deathRisk],
     ["incomeAmount", answers.incomeAmount],
     ["incomePeriod", answers.incomePeriod],
     ["assetPurpose", answers.assetPurpose],
@@ -8287,6 +8215,7 @@ function corporateHearingLines() {
   [["hojinLoan","借入金"],["hojinRetire","退職金準備"],["hojinSuccessor","後継者"]].forEach(([key,label]) => {
     if (a[key] && a[key] !== "未回答") lines.push(`${label}：${a[key]}`);
   });
+  if(corporateAnswers59())lines.push(corporateAnswers59());
   return lines;
 }
 
@@ -8787,7 +8716,7 @@ SOMPOひまわり生命の主力医療保険。入院日額給付金を基本保
 <b>⚠️ 注意点</b><br>
 ・個人契約不可。必ず法人・個人事業主名義で契約<br>
 ・損金算入可否は税務署・顧問税理士に確認が必要`},
-  { id:"h_mirai", proposalNeeds:["asset","retirement","hojin_retire","hojin_welfare"], company:"himawari", companyLabel:"SOMPOひまわり生命", category:"asset",     name:"将来のお守り V2（死亡保障型）",        type:"対面専用", note:"変額保険。0〜70歳。資産形成＋死亡保障。法人では役員退職金・死亡退職金財源の一部としても検討可。第2保険期間（払込終了後）は最低保証なし・元本割れリスクあり。" , detail:`<b>📌 商品概要</b><br>
+  { id:"h_mirai", proposalNeeds:["death","asset","retirement","hojin_retire","hojin_welfare"], company:"himawari", companyLabel:"SOMPOひまわり生命", category:"asset",     name:"将来のお守り V2（死亡保障型）",        type:"対面専用", note:"変額保険。0〜70歳。資産形成＋死亡保障。法人では役員退職金・死亡退職金財源の一部としても検討可。第2保険期間（払込終了後）は最低保証なし・元本割れリスクあり。" , detail:`<b>📌 商品概要</b><br>
 特別勘定（投資信託）で運用しながら死亡保障も得られる変額保険。資産形成と保障の両立が目的。<br><br>
 <b>🔷 主な特徴</b><br>
 ・第一保険期間（保険料払込期間）中は基本保険金額を最低保証<br>
@@ -9005,63 +8934,11 @@ SOMPOひまわり生命の主力医療保険。入院日額給付金を基本保
 ・型（Ⅰ〜Ⅳ型）によって給付内容が異なるため、設計書で必ず確認<br>
 ・特約・特則の付加には制限があり、付加できない場合がある<br>
 ・詳細条件はパンフレット・約款で必ず確認してください`},
-  { id:"s_lb_s", proposalNeeds:["hojin_welfare"],      company:"sony", companyLabel:"ソニー生命", category:"death",     name:"リビング・ベネフィット20（終身型）",      type:"対面専用", note:"三大疾病と死亡・高度障害を一生涯保障。生活保障を付加しない場合は生活保障機能を含みません。" , detail:`<b>📌 商品概要</b><br>
-リビング・ベネフィット20（終身型）は、三大疾病（がん・急性心筋梗塞・脳卒中）と死亡・高度障害を一生涯保障します。<br><br>
-<b>🔷 保障対象</b><br>
-・三大疾病（がん・急性心筋梗塞・脳卒中）<br>
-・死亡・高度障害<br><br>
-<b>🔷 商品特性</b><br>
-・終身型：保障が一生涯継続<br>
-・生活保障を付加しない場合は、生活保障年金や介護・障害等の生活保障機能は含みません<br>
-・生前給付後は契約消滅のみ<br><br>
-<b>💡 提案のポイント</b><br>
-・三大疾病と死亡・高度障害を一生涯で準備したい方に<br>
-・生活保障型との違いを明確にして説明します<br><br>
-<b>⚠️ 注意点</b><br>
-・生前給付後は契約消滅となる点を必ず説明<br>
-・各給付の所定状態の定義を約款で確認・説明すること`},
-  { id:"s_lb_t", proposalNeeds:["hojin_death"],      company:"sony", companyLabel:"ソニー生命", category:"death",     name:"リビング・ベネフィット20（定期型）",      type:"対面専用", note:"三大疾病と死亡・高度障害を一定期間保障。生活保障を付加しない場合は生活保障機能を含みません。保険期間は10年から99歳まで。" , detail:`<b>📌 商品概要</b><br>
-リビング・ベネフィット20（定期型）は、三大疾病（がん・急性心筋梗塞・脳卒中）と死亡・高度障害を一定期間保障します。<br><br>
-<b>🔷 特徴</b><br>
-・保険期間：10年から99歳まで選択可能<br>
-・三大疾病と死亡・高度障害を保障<br>
-・生活保障がつかない場合は、生活保障年金や介護・障害等の生活保障機能は含みません<br>
-・終身型より保険料を抑えやすい設計<br><br>
-<b>💡 提案のポイント</b><br>
-・「現役期間だけ手厚く備えたい」方に<br>
-・保険期間を事業保障・役員保障の必要期間に合わせて説明します<br><br>
-<b>⚠️ 注意点</b><br>
-・保険期間は10年から99歳までで設計確認<br>
-・終身型・生活保障型との違いを顧客に明確に提示すること`},
-  { id:"s_lb_ls", proposalNeeds:["hojin_welfare"],     company:"sony", companyLabel:"ソニー生命", category:"death",     name:"リビング・ベネフィット20（生活保障・終身型）", type:"対面専用", note:"三大疾病＋生活保障ニーズ対応の終身型。" , detail:`<b>📌 商品概要</b><br>
-リビング・ベネフィット20に「生活保障」機能を追加した終身型。三大疾病等の生前給付＋死亡時の収入補填を一本でカバー。<br><br>
-<b>🔷 特徴</b><br>
-・三大疾病・障害・介護による生前給付（一時金）<br>
-・死亡時に生活保障年金（毎月給付）<br>
-・終身型で保障が一生涯継続<br><br>
-<b>💡 提案のポイント</b><br>
-・「病気になったときの資金」と「遺族の生活費」を1本で準備したい方に<br><br>
-<b>⚠️ 注意点</b><br>
-・保険料が他のLBシリーズより高くなる場合があるため予算確認を先に行うこと`},
-  { id:"s_lb_lt", proposalNeeds:["hojin_death"],     company:"sony", companyLabel:"ソニー生命", category:"death",     name:"リビング・ベネフィット20（生活保障・定期型）", type:"対面専用", note:"現役期間の三大疾病・就労不能・生活保障向け。" , detail:`<b>📌 商品概要</b><br>
-リビング・ベネフィット20（生活保障・定期型）。現役世代の三大疾病対策＋遺族生活費保障を組み合わせた定期型。<br><br>
-<b>🔷 特徴</b><br>
-・三大疾病・障害・介護による生前給付<br>
-・死亡時に生活保障年金（毎月）<br>
-・定期型のため保険料が終身型より割安<br><br>
-<b>⚠️ 注意点</b><br>
-・更新時の保険料上昇を必ず説明<br>
-・生前給付後の死亡保険金の扱いを顧客に確認・説明すること`},
-  { id:"s_lb_lr", proposalNeeds:["hojin_death"],     company:"sony", companyLabel:"ソニー生命", category:"income",    name:"リビング・ベネフィット20（生活保障・逓減定期型）", type:"対面専用", note:"住宅ローン・借入金に合わせた生活保障。" , detail:`<b>📌 商品概要</b><br>
-住宅ローン・借入金残高の減少に合わせて保険金額が逓減する生活保障型定期保険。<br><br>
-<b>🔷 特徴</b><br>
-・三大疾病等の生前給付機能あり<br>
-・保険金額が時間とともに減少（住宅ローン残高と連動する設計向き）<br>
-・保険料割安<br><br>
-<b>💡 提案のポイント</b><br>
-・住宅購入時の「ローン保障＋三大疾病備え」としてパッケージで提案<br><br>
-<b>⚠️ 注意点</b><br>
-・逓減のペースと実際のローン残高の乖離が生じる可能性を説明すること`},
+  { id:"s_lb_s", proposalNeeds:["hojin_welfare"],      company:"sony", companyLabel:"ソニー生命", category:"death",     name:"リビング・ベネフィット20（終身型）",      type:"対面専用", note:"死亡・三大疾病に一生涯備えます。",detail:"<b>生前給付保険（終身型）20（無配当）</b><br>死亡・三大疾病に一生涯備えます。<br><br>給付条件、契約可能年齢、保険期間、支払後の契約の扱いは最新の設計書・約款でご確認ください。"},
+  { id:"s_lb_t", proposalNeeds:["hojin_death"],      company:"sony", companyLabel:"ソニー生命", category:"death",     name:"リビング・ベネフィット20（定期型）",      type:"対面専用", note:"死亡・三大疾病に一定期間備えます。",detail:"<b>生前給付保険（定期型）20（無配当）</b><br>死亡・三大疾病に一定期間備えます。<br><br>給付条件、契約可能年齢、保険期間、支払後の契約の扱いは最新の設計書・約款でご確認ください。"},
+  { id:"s_lb_ls", proposalNeeds:["hojin_welfare"],     company:"sony", companyLabel:"ソニー生命", category:"death",     name:"リビング・ベネフィット20（生活保障・終身型）", type:"対面専用", note:"死亡・三大疾病・所定の障害や要介護状態などに一生涯備えます。",detail:"<b>生前給付終身保険（生活保障型）20（無配当）</b><br>死亡・三大疾病・所定の障害や要介護状態などに一生涯備えます。<br><br>給付条件、契約可能年齢、保険期間、支払後の契約の扱いは最新の設計書・約款でご確認ください。"},
+  { id:"s_lb_lt", proposalNeeds:["hojin_death"],     company:"sony", companyLabel:"ソニー生命", category:"death",     name:"リビング・ベネフィット20（生活保障・定期型）", type:"対面専用", note:"死亡・三大疾病・所定の障害や要介護状態などに一定期間備えます。",detail:"<b>生前給付定期保険（生活保障型）20（無配当）</b><br>死亡・三大疾病・所定の障害や要介護状態などに一定期間備えます。<br><br>給付条件、契約可能年齢、保険期間、支払後の契約の扱いは最新の設計書・約款でご確認ください。"},
+  { id:"s_lb_lr", proposalNeeds:["hojin_death"],     company:"sony", companyLabel:"ソニー生命", category:"income",    name:"リビング・ベネフィット20（生活保障・逓減定期型）", type:"対面専用", note:"死亡・三大疾病・所定の障害や要介護状態などに一定期間備えます。経過年数に応じて保険金額が減少します。",detail:"<b>生前給付逓減定期保険（生活保障型）20（無配当）</b><br>死亡・三大疾病・所定の障害や要介護状態などに一定期間備えます。経過年数に応じて保険金額が減少します。<br><br>給付条件、契約可能年齢、保険期間、支払後の契約の扱いは最新の設計書・約款でご確認ください。"},
   { id:"s_3sick",     proposalNeeds:["hojin_death"], company:"sony", companyLabel:"ソニー生命", category:"income",    name:"三大疾病収入保障保険（20）（無配当）",   type:"対面専用", note:"三大疾病時の収入減少に備える収入保障。法人では経営者の事業継続資金にも活用可。" , detail:`<b>📌 商品概要</b><br>
 三大疾病（がん・急性心筋梗塞・脳卒中）で就業不能になった場合に毎月収入保障年金を支払う収入保障保険（20・無配当）。<br><br>
 <b>🔷 主な特徴</b><br>
@@ -9077,17 +8954,17 @@ SOMPOひまわり生命の主力医療保険。入院日額給付金を基本保
 ・精神疾患は対象外であることを明確に説明<br>
 ・免責期間と給付開始タイミングを顧客に確認・説明すること<br>
 ・法人契約時の税務処理は顧問税理士に確認すること`},
-  { id:"s_shushin", proposalNeeds:["hojin_welfare"],   company:"sony", companyLabel:"ソニー生命", category:"death",     name:"有期払込終身保険（無配当）",              type:"対面専用", note:"死亡・高度障害保障が一生涯。払込満了後も継続。相続対策・老後の整理資金。" , detail:`<b>📌 商品概要</b><br>
+  { id:"s_shushin", proposalNeeds:["death","hojin_welfare"],   company:"sony", companyLabel:"ソニー生命", category:"death",     name:"有期払込終身保険（無配当）",              type:"対面専用", note:"死亡・高度障害保障が一生涯。払込満了後も継続。相続対策・老後の整理資金。" , detail:`<b>📌 商品概要</b><br>
 有期払込型の終身保険（無配当）。払込期間終了後も一生涯の死亡保障が継続。相続対策・老後の整理資金として活用。<br><br>
 <b>🔷 主な特徴</b><br>
-・払込期間：10年〜99歳まで選択可能<br>
+・払込期間は契約年齢や設計内容に応じて確認<br>
 ・払込満了後は保険料不要で終身保障継続<br>
-・解約返戻金あり（払込期間終了後に元本超えるケースが多い）<br><br>
+・解約返戻金の推移は設計書で確認<br><br>
 <b>💡 提案のポイント</b><br>
 ・老後の「もしもの整理資金」として退職後も保障が続く安心感を訴求<br>
 ・相続対策（非課税枠活用）として提案可<br><br>
 <b>⚠️ 注意点</b><br>
-・払込期間中の早期解約は元本割れ<br>
+・早期解約時は解約返戻金が払込保険料総額を下回ることがあります。<br>
 ・ひまわり一生のお守り（低解約返戻金型）との違いを整理して比較説明できるようにすること`},
   { id:"s_usd", proposalNeeds:["hojin_welfare"],       company:"sony", companyLabel:"ソニー生命", category:"death",     name:"米ドル建終身保険（無配当）",              type:"対面専用", note:"米ドル建で一生涯の死亡保障。為替リスク説明必須。" , detail:`<b>📌 商品概要</b><br>
 米ドル建で一生涯の死亡保障を備える終身保険（無配当）。円安局面では解約返戻金・保険金が円換算で増加する。<br><br>
@@ -9439,22 +9316,7 @@ SOMPOひまわり生命の、企業の死亡退職金・弔慰金の財源確保
 <b>⚠️ 注意点</b><br>
 ・配当は保証されておらず、運用実績次第である点を説明すること<br>
 ・早期解約は元本割れになるケースを説明すること`},
-  { id:"s_lb_usd_ls", proposalNeeds:["hojin_welfare"],                   company:"sony", companyLabel:"ソニー生命", category:"death", name:"リビング・ベネフィット20（米ドル建生活保障・終身型）", type:"対面専用", note:"三大疾病・障害・介護等の生前給付機能を持つ米ドル建終身保険。為替リスク説明必須。" , detail:`<b>📌 商品概要</b><br>
-三大疾病（がん・急性心筋梗塞・脳卒中）・所定の障害・要介護状態等の生前給付機能を持つ米ドル建終身保険（無配当）。保障と外貨建資産形成を兼ね備える。<br><br>
-<b>🔷 主な特徴</b><br>
-・三大疾病・障害・介護等で所定の状態になった場合に保険金を生前給付<br>
-・死亡保障は一生涯継続（米ドル建）<br>
-・生活保障型：就業不能・生活障害等のリスクにも対応<br>
-・円安局面では円換算額が増加<br><br>
-<b>💡 提案のポイント</b><br>
-・円建リビング・ベネフィット20（生活保障・終身型）の外貨建版として提案<br>
-・「三大疾病・介護リスクに備えながら外貨建資産も持ちたい」方に<br><br>
-<b>⚠️ 注意点</b><br>
-・<b>為替リスクの説明義務あり</b>（円高時に円換算額が減少するリスク）<br>
-・外貨建保険の説明義務・適合性確認を忘れずに実施すること<br>
-・三大疾病・生活保障の認定基準を顧客に明確に説明すること`},
-
-  // ── ソニー生命 法人専用商品 ──
+  { id:"s_lb_usd_ls", proposalNeeds:["hojin_welfare"],                   company:"sony", companyLabel:"ソニー生命", category:"death", name:"リビング・ベネフィット20（米ドル建生活保障・終身型）", type:"対面専用", note:"死亡・三大疾病・所定の障害や要介護状態などに一生涯備えます。米ドル建てです。為替変動による損失の可能性と諸費用をご確認ください。",detail:"<b>米ドル建生前給付終身保険（生活保障型）20（無配当）</b><br>死亡・三大疾病・所定の障害や要介護状態などに一生涯備えます。米ドル建てです。為替変動による損失の可能性と諸費用をご確認ください。<br><br>給付条件、契約可能年齢、保険期間、支払後の契約の扱いは最新の設計書・約款でご確認ください。"},
   { id:"s_nel",        proposalNeeds:["hojin_death","hojin_retire"],    company:"sony", companyLabel:"ソニー生命", category:"corporate_only", name:"ニューエグゼクティブライフ（無配当）",               type:"対面専用・法人向け", note:"大型保障に対応した法人・経営者向け定期保険。事業保障・死亡退職金財源に。" , detail:`<b>📌 商品概要</b><br>
 大型の死亡保障に対応した法人・経営者向け定期保険（無配当）。事業保障・死亡退職金の財源として活用。<br><br>
 <b>🔷 主な特徴</b><br>
@@ -9501,14 +9363,12 @@ function getProductSettings() {
   try { return JSON.parse(localStorage.getItem(PRODUCT_SETTINGS_KEY)) || {}; } catch { return {}; }
 }
 function saveProductSettings() {
-  const settings = {};
-  PRODUCT_MASTER.forEach(p => {
+  const settings=getProductSettings();
+  getAllProducts().forEach(p=>{
     const sel = document.getElementById("pstatus_" + p.id);
     const memo = document.getElementById("pmemo_" + p.id);
-    settings[p.id] = {
-      status: sel ? sel.value : "check",
-      memo: memo ? memo.value : ""
-    };
+    if(!sel&&!memo)return;
+    settings[p.id]={status:sel?.value||settings[p.id]?.status||"check",memo:memo?.value??settings[p.id]?.memo??""};
   });
   localStorage.setItem(PRODUCT_SETTINGS_KEY, JSON.stringify(settings));
   setStatus("✅ 商品設定を保存しました。");
@@ -9626,7 +9486,7 @@ function generateDocumentFromSignPage() {
     }
     const checks = collectCurrentChecksForPrint();
     const signs = collectCurrentSignsForPrint();
-    app._forceRegenerateDocument = false;
+    app._forceRegenerateDocument=false;
     if (generateDocument(signs, checks) === false) return;
     showPage("printPage");
     // 生成直後の状態を履歴にも残す。保存後に画面が戻らないよう、最後にprintPageを再指定する。
@@ -9644,6 +9504,9 @@ function generateDocumentFromSignPage() {
 
 // チェック未完了なら警告表示してfalseを返す
 function requireAgentConfirm(action) {
+  if(!guardRevision59())return false;
+  const issues=review59();
+  if(issues.length){alert(issues.join("\n"));showPage("recommendPage");return false;}
   if (!validateSuitabilityBeforeFinal(action)) return false;
   if (!validateElderlyCompanionBeforeFinal(action)) return false;
   if (!validateElderlyMultiMeetingBeforeFinal(action)) return false;
@@ -9830,6 +9693,7 @@ function openAddProductModal() {
   document.getElementById("editProductName").value = "";
   document.getElementById("editProductCompany").value = "custom";
   document.getElementById("editProductCategory").value = "cancer";
+  routeEditor59([]);
   document.getElementById("editProductStatus").value = "check";
   document.getElementById("editProductNote").value = "";
   document.getElementById("editProductMemo").value = "";
@@ -9865,6 +9729,7 @@ function openEditProductModal(id) {
   document.getElementById("editProductName").value = p.name || "";
   document.getElementById("editProductCompany").value = p.company || "custom";
   document.getElementById("editProductCategory").value = p.category || "cancer";
+  routeEditor59(corporateRoutes59(p));
   document.getElementById("editProductStatus").value = s.status || "check";
   document.getElementById("editProductNote").value = p.note || "";
   document.getElementById("editProductMemo").value = s.memo || "";
@@ -9922,7 +9787,8 @@ function saveProductEdit() {
   const detail     = sanitizeInlineHtml(_getDetailValue().trim());
   const memo       = document.getElementById("editProductMemo").value.trim();
   const companyLabels = { himawari:"SOMPOひまわり生命", sony:"ソニー生命", custom:"追加商品" };
-  const proposalNeeds = proposalNeedsFromProductCategory(category);
+  const corpRoutes=Array.from(el("routes59").querySelectorAll("input:checked"),x=>x.value);
+  const proposalNeeds=[...proposalNeedsFromProductCategory(category).filter(n=>!n.startsWith("hojin_")),...corpRoutes];
   const settings = getProductSettings();
 
   // 削除操作
@@ -9942,7 +9808,7 @@ function saveProductEdit() {
   if (editingId) {
     if (isBuiltin) {
       // 初期搭載商品：name/note/detail/company/category/proposalNeedsをオーバーライドとして保存
-      saveProductOverride(editingId, { name, note, detail, company, category,
+      saveProductOverride(editingId, { name, note, detail, company, category, corpRoutes,
         ...(proposalNeeds.length ? { proposalNeeds } : {}),
         companyLabel: companyLabels[company]||company });
     } else {
@@ -9950,7 +9816,7 @@ function saveProductEdit() {
       const customs = getCustomProducts();
       const idx = customs.findIndex(x => x.id === editingId);
       if (idx >= 0) {
-        customs[idx] = { ...customs[idx], name, company, companyLabel: companyLabels[company]||company, category, proposalNeeds, note, detail, type:"対面専用" };
+        customs[idx] = { ...customs[idx], name, company, companyLabel: companyLabels[company]||company, category, corpRoutes, proposalNeeds, note, detail, type:"対面専用" };
         saveCustomProducts(customs);
       }
     }
@@ -9964,7 +9830,7 @@ function saveProductEdit() {
     const customs = getCustomProducts();
     customs.push({
       id: newId, company, companyLabel: companyLabels[company]||company,
-      category, proposalNeeds, name, type:"対面専用", note, detail
+      category, corpRoutes, proposalNeeds, name, type:"対面専用", note, detail
     });
     saveCustomProducts(customs);
     settings[newId] = { status, memo };
@@ -9974,6 +9840,7 @@ function saveProductEdit() {
 
   closeProductEditModal();
   renderProductList();
+  if(app.needs?.some(n=>n.startsWith("hojin_")))renderRecommendations();
 }
 
 // ─── 削除モーダル ───
@@ -10006,6 +9873,7 @@ function confirmDeleteProduct() {
   showToast("商品を削除しました", "ok");
   closeDeleteModal();
   renderProductList();
+  if(app.needs?.some(n=>n.startsWith("hojin_")))renderRecommendations();
 }
 
 function renderProductList() {
@@ -10021,7 +9889,7 @@ function renderProductList() {
   const filtered = allProducts.filter(p => {
     if (filterCompany  && p.company !== filterCompany) return false;
     if (filterCategory) {
-      if (p.category !== filterCategory) return false;
+      if(filterCategory==="corporate_only"?!corporateRoutes59(p).length:(p.category!==filterCategory&&!(filterCategory==="death"&&p.id==="h_mirai")))return false;
     }
     if (filterStatus) {
       const s = (settings[p.id]?.status || "check");
@@ -10105,6 +9973,7 @@ function onProductStatusChange(id, value) {
   settings[id].status = value;
   localStorage.setItem(PRODUCT_SETTINGS_KEY, JSON.stringify(settings));
   renderProductList();
+  if(app.needs?.some(n=>n.startsWith("hojin_")))renderRecommendations();
 }
 
 // メモ変更をdebounce保存
@@ -10135,8 +10004,9 @@ function setupSignatureCanvas(id) {
   if (!canvas) return;
 
   // DPR補正：canvas物理サイズをピクセル比で拡大し、CSS表示サイズはそのまま
-  // getPoint では CSS座標→物理ピクセル座標に変換して渡す
+  // 描画済みの署名はリサイズで消去しない
   function resizeCanvas() {
+    if(SIGN_CANVAS_STATE[id]?.hasInk)return;
     const r = canvas.getBoundingClientRect();
     const ratio = Math.max(window.devicePixelRatio || 1, 1);
     const w = r.width  || canvas.clientWidth  || 300;
@@ -10171,6 +10041,8 @@ function setupSignatureCanvas(id) {
   if (!SIGN_CANVAS_STATE[id]) SIGN_CANVAS_STATE[id] = { drawing: false };
 
   function start(e) {
+    if(!guardRevision59())return;
+    canvas._restore59=(canvas._restore59||0)+1;
     const s = SIGN_CANVAS_STATE[id];
     if (!s || !s.ctx) return;
     s.drawing = true;
@@ -10200,6 +10072,7 @@ function setupSignatureCanvas(id) {
     try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
     // 実際に描画があった場合だけ _savedSigns を更新して自動保存
     if (!hadInk) return;
+    app._basis59=basis59();
     if (!app._savedSigns) app._savedSigns = {};
     if (id === "customerSign") app._savedSigns.customer = canvas.toDataURL("image/png");
     if (id === "agentSign")    app._savedSigns.agent    = canvas.toDataURL("image/png");
